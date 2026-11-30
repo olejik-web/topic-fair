@@ -1,11 +1,133 @@
 <template>
-  <div>
-    <h1>Дашборд</h1>
+  <div class="page">
+    <!-- Экран подтверждения -->
+    <div v-if="store.justPublished" class="success">
+      <h2>Тема опубликована</h2>
+      <p class="highlight">
+        Студенты увидят её с {{ publishDateLabel }}, 09:00
+      </p>
+      <p class="muted">
+        До этого момента тема доступна только вам. Все студенты получат доступ одновременно.
+      </p>
+      <div class="card">
+        <h3>{{ store.justPublished.title }}</h3>
+        <p>{{ store.justPublished.course }}</p>
+        <p>{{ store.justPublished.slots }} места · выбор до {{ store.justPublished.deadline }}</p>
+      </div>
+      <button class="btn primary" @click="store.justPublished = null">Вернуться к моим темам</button>
+    </div>
+
+    <!-- Список тем -->
+    <div v-else>
+      <div class="header-row">
+        <div>
+          <h1>Мои темы</h1>
+          <p class="muted">Управляйте темами и количеством мест для студентов.</p>
+        </div>
+        <button class="btn primary" @click="showForm = true">+ Добавить тему</button>
+      </div>
+
+      <div class="notice">Все опубликованные темы появятся у студентов {{ publishDateLabel }} в 09:00.</div>
+
+      <!-- Пустое состояние -->
+      <div v-if="store.publishedTopics.length === 0" class="empty">
+        У вас пока нет тем. Нажмите «Добавить тему», чтобы создать первую.
+      </div>
+
+      <div v-else class="list">
+        <div v-for="t in store.publishedTopics" :key="t.id" class="card">
+          <div class="card-head">
+            <h3>{{ t.title }}</h3>
+            <span class="badge">Опубликована</span>
+          </div>
+          <p class="muted">{{ t.description }}</p>
+          <p class="meta">{{ t.course }} · {{ t.slots }} места · выбор до {{ t.deadline }}</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Форма создания -->
+    <div v-if="showForm" class="modal">
+      <div class="modal-box">
+        <h2>Добавить тему</h2>
+        <p class="muted">Шаг 1 из 1 · Все поля обязательны</p>
+
+        <label>
+          Название темы
+          <input v-model="store.draft.title" type="text" />
+          <span v-if="store.draftErrors.title" class="error">{{ store.draftErrors.title }}</span>
+        </label>
+
+        <label>
+          Краткое описание
+          <textarea v-model="store.draft.description" rows="3"></textarea>
+          <span v-if="store.draftErrors.description" class="error">{{ store.draftErrors.description }}</span>
+        </label>
+
+        <div class="row">
+          <label>
+            Курс / направление
+            <input v-model="store.draft.course" type="text" />
+          </label>
+          <label>
+            Количество мест (слоты)
+            <input v-model.number="store.draft.slots" type="number" min="1" />
+            <span v-if="store.draftErrors.slots" class="error">{{ store.draftErrors.slots }}</span>
+          </label>
+        </div>
+
+        <label>
+          Дедлайн выбора
+          <input v-model="store.draft.deadline" type="date" />
+          <span v-if="store.draftErrors.deadline" class="error">{{ store.draftErrors.deadline }}</span>
+        </label>
+
+        <div class="actions">
+          <button class="btn primary" :disabled="!store.isDraftValid" @click="submit">Опубликовать тему</button>
+          <button class="btn" @click="showForm = false">Отмена</button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
-<script>
-export default {
-  name: 'Dashboard'
+<script setup>
+import { ref, computed } from 'vue'
+import { useAppStore } from '../stores/app'
+const store = useAppStore()
+const showForm = ref(false)
+
+const publishDateLabel = computed(() =>
+  new Date(store.publishDate).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
+)
+
+function submit() {
+  if (store.publishDraft()) showForm.value = false
 }
 </script>
+
+<style scoped>
+.page { max-width: 900px; margin: 0 auto; }
+.header-row { display: flex; justify-content: space-between; align-items: center; }
+.notice { background: #eef2ff; padding: 10px 14px; border-radius: 8px; margin: 16px 0; color: #3b4cca; }
+.list { display: flex; flex-direction: column; gap: 12px; }
+.card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; }
+.card-head { display: flex; justify-content: space-between; align-items: center; }
+.badge { background: #dcfce7; color: #166534; padding: 2px 10px; border-radius: 999px; font-size: 12px; }
+.muted { color: #6b7280; }
+.meta { color: #374151; font-size: 14px; }
+.empty { padding: 30px; text-align: center; color: #6b7280; border: 1px dashed #d1d5db; border-radius: 10px; }
+.btn { padding: 8px 14px; border-radius: 8px; border: 1px solid #d1d5db; background: #fff; cursor: pointer; }
+.btn.primary { background: #3b4cca; color: #fff; border-color: #3b4cca; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.modal { position: fixed; inset: 0; background: rgba(0,0,0,.3); display: flex; align-items: center; justify-content: center; }
+.modal-box { background: #fff; padding: 24px; border-radius: 12px; width: 520px; display: flex; flex-direction: column; gap: 12px; }
+label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+input, textarea { padding: 8px; border: 1px solid #d1d5db; border-radius: 8px; font: inherit; }
+.row { display: flex; gap: 12px; }
+.row label { flex: 1; }
+.error { color: #dc2626; font-size: 12px; }
+.actions { display: flex; gap: 10px; margin-top: 8px; }
+.success { text-align: center; padding: 30px; }
+.highlight { font-size: 20px; color: #3b4cca; font-weight: 600; }
+</style>
