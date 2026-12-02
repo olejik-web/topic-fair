@@ -1,11 +1,124 @@
 <template>
-  <div>
-    <h1>Ввод предпочтений</h1>
+  <div class="page">
+    <!-- Вкладки -->
+    <div class="tabs">
+      <button :class="{ active: tab === 'feed' }" @click="tab = 'feed'">Лента тем</button>
+      <button :class="{ active: tab === 'prefs' }" @click="tab = 'prefs'">Мои предпочтения</button>
+      <button :class="{ active: tab === 'rules' }" @click="tab = 'rules'">Правила</button>
+    </div>
+
+    <!-- ЛЕНТА -->
+    <div v-if="tab === 'feed'">
+      <h1>Найдите свою тему</h1>
+      <p class="muted">Добавляйте темы, затем расставьте их по важности.</p>
+
+      <div v-if="store.allTopics.length === 0" class="empty">Тем пока нет.</div>
+
+      <div class="cards">
+        <div
+          v-for="t in store.allTopics"
+          :key="t.id"
+          class="card"
+          :class="{ disabled: store.freeSlots(t) === 0 }"
+        >
+          <div class="card-head">
+            <h3>{{ t.title }}</h3>
+            <span v-if="store.freeSlots(t) === 0" class="badge full">Мест нет</span>
+          </div>
+          <p class="muted">{{ t.description }}</p>
+          <p class="meta">Руководитель: {{ t.supervisor }}</p>
+          <p class="meta">Свободно: {{ store.freeSlots(t) }} из {{ t.slots }}</p>
+          <button
+            class="btn"
+            :disabled="store.freeSlots(t) === 0 && !store.isSelected(t.id)"
+            @click="store.togglePreference(t.id)"
+          >
+            {{ store.isSelected(t.id) ? '✓ В предпочтениях' : '+ В предпочтениях' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ПРЕДПОЧТЕНИЯ -->
+    <div v-if="tab === 'prefs'">
+      <h1>Мои предпочтения</h1>
+
+      <div v-if="store.preferences.length === 0" class="empty">
+        Вы пока не выбрали ни одной темы. Перейдите в «Ленту тем» и добавьте несколько.
+      </div>
+
+      <ol v-else class="prefs">
+        <li v-for="(id, index) in store.preferences" :key="id" class="pref-item">
+          <span class="num">{{ index + 1 }}</span>
+          <div class="pref-body">
+            <strong>{{ topicById(id)?.title }}</strong>
+            <span class="muted">Руководитель: {{ topicById(id)?.supervisor }}</span>
+          </div>
+          <div class="pref-actions">
+            <button class="btn small" :disabled="index === 0" @click="store.movePreference(index, index - 1)">↑</button>
+            <button class="btn small" :disabled="index === store.preferences.length - 1" @click="store.movePreference(index, index + 1)">↓</button>
+            <button class="btn small danger" @click="store.togglePreference(id)">✕</button>
+          </div>
+        </li>
+      </ol>
+
+      <div v-if="store.preferences.length > 0" class="save-row">
+        <button class="btn primary" @click="save">Сохранить предпочтения</button>
+        <span v-if="store.preferencesSavedAt" class="saved">
+          Предпочтения сохранены до {{ store.preferencesSavedUntil }}. Можно менять до дедлайна.
+        </span>
+      </div>
+    </div>
+
+    <!-- ПРАВИЛА -->
+    <div v-if="tab === 'rules'">
+      <h1>Правила распределения</h1>
+      <ol class="rules">
+        <li>Каждый студент расставляет темы по приоритету: 1 — самая желанная.</li>
+        <li>Распределение идёт по темам сверху вниз: сначала обрабатываются темы с приоритетом №1 у всех студентов.</li>
+        <li>Если на тему претендует больше студентов, чем есть мест, побеждает тот, у кого тема выше в списке.</li>
+        <li>Если тема занята, алгоритм берёт следующую по вашему списку.</li>
+        <li>Изменять предпочтения можно до дедлайна выбора.</li>
+      </ol>
+      <p class="muted">Так сервис гарантирует честность: никто не получает тему «по знакомству», только по приоритету.</p>
+    </div>
   </div>
 </template>
 
-<script>
-export default {
-  name: 'Preferences'
-}
+<script setup>
+import { ref } from 'vue'
+import { useAppStore } from '../stores/app'
+const store = useAppStore()
+const tab = ref('feed')
+
+function topicById(id) { return store.allTopics.find(t => t.id === id) }
+function save() { store.savePreferences() }
 </script>
+
+<style scoped>
+.page { max-width: 900px; margin: 0 auto; }
+.tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+.tabs button { padding: 8px 14px; border: 1px solid #d1d5db; background: #fff; border-radius: 8px; cursor: pointer; }
+.tabs button.active { background: #3b4cca; color: #fff; border-color: #3b4cca; }
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+.card.disabled { opacity: .5; }
+.card-head { display: flex; justify-content: space-between; align-items: center; }
+.badge.full { background: #fee2e2; color: #991b1b; padding: 2px 10px; border-radius: 999px; font-size: 12px; }
+.muted { color: #6b7280; }
+.meta { font-size: 13px; color: #374151; }
+.btn { padding: 8px 14px; border-radius: 8px; border: 1px solid #d1d5db; background: #fff; cursor: pointer; }
+.btn.primary { background: #3b4cca; color: #fff; border-color: #3b4cca; }
+.btn.small { padding: 4px 8px; }
+.btn.danger { color: #dc2626; border-color: #fca5a5; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.empty { padding: 30px; text-align: center; color: #6b7280; border: 1px dashed #d1d5db; border-radius: 10px; }
+.prefs { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.pref-item { display: flex; align-items: center; gap: 12px; border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px; }
+.num { width: 28px; height: 28px; border-radius: 50%; background: #eef2ff; color: #3b4cca; display: flex; align-items: center; justify-content: center; font-weight: 600; }
+.pref-body { flex: 1; display: flex; flex-direction: column; }
+.pref-actions { display: flex; gap: 6px; }
+.save-row { margin-top: 16px; display: flex; align-items: center; gap: 12px; }
+.saved { color: #166534; font-size: 14px; }
+.rules li { margin-bottom: 8px; }
+</style>
