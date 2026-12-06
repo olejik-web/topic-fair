@@ -47,26 +47,43 @@
         Вы пока не выбрали ни одной темы. Перейдите в «Ленту тем» и добавьте несколько.
       </div>
 
-      <ol v-else class="prefs">
-        <li v-for="(id, index) in store.preferences" :key="id" class="pref-item">
-          <span class="num">{{ index + 1 }}</span>
-          <div class="pref-body">
-            <strong>{{ topicById(id)?.title }}</strong>
-            <span class="muted">Руководитель: {{ topicById(id)?.supervisor }}</span>
-          </div>
-          <div class="pref-actions">
-            <button class="btn small" :disabled="index === 0" @click="store.movePreference(index, index - 1)">↑</button>
-            <button class="btn small" :disabled="index === store.preferences.length - 1" @click="store.movePreference(index, index + 1)">↓</button>
-            <button class="btn small danger" @click="store.togglePreference(id)">✕</button>
-          </div>
-        </li>
-      </ol>
+      <div v-else>
+        <p class="meta">
+          Введите номер ранга (1, 2, 3...) для каждой темы. Два одинаковых номера не сохраняются.
+        </p>
 
-      <div v-if="store.preferences.length > 0" class="save-row">
-        <button class="btn primary" @click="save">Сохранить предпочтения</button>
-        <span v-if="store.preferencesSavedAt" class="saved">
-          Предпочтения сохранены до {{ store.preferencesSavedUntil }}. Можно менять до дедлайна.
-        </span>
+        <ol class="prefs">
+          <li v-for="id in store.preferences" :key="id" class="pref-item">
+            <input
+              :value="ranks[id]"
+              type="number"
+              min="1"
+              class="rank-input"
+              placeholder="№"
+              @input="onRankInput(id, $event)"
+            />
+            <div class="pref-body">
+              <strong>{{ topicById(id)?.title }}</strong>
+              <span class="muted">Руководитель: {{ topicById(id)?.supervisor }}</span>
+            </div>
+            <div class="pref-actions">
+              <button class="btn small danger" @click="removeTopic(id)">✕</button>
+            </div>
+          </li>
+        </ol>
+
+        <p v-if="hasDupRanks" class="error-msg">
+          Два одинаковых номера ранга. Исправьте порядок.
+        </p>
+
+        <div class="save-row">
+          <button class="btn primary" :disabled="hasDupRanks || hasEmptyRanks" @click="save">
+            Сохранить предпочтения
+          </button>
+          <span v-if="store.preferencesSavedAt" class="saved">
+            Предпочтения сохранены до {{ store.preferencesSavedUntil }}. Можно менять до дедлайна.
+          </span>
+        </div>
       </div>
     </div>
 
@@ -86,13 +103,61 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, reactive, computed, watch } from 'vue'
 import { useAppStore } from '../stores/app'
 const store = useAppStore()
 const tab = ref('feed')
 
-function topicById(id) { return store.allTopics.find(t => t.id === id) }
-function save() { store.savePreferences() }
+const ranks = reactive({})
+
+function syncRanks() {
+  // удаляем ранги для тем, которых больше нет в списке
+  for (const id of Object.keys(ranks)) {
+    if (!store.preferences.includes(Number(id))) delete ranks[id]
+  }
+  // назначаем ранг по порядку для новых тем
+  store.preferences.forEach((id, i) => {
+    if (ranks[id] === undefined) ranks[id] = String(i + 1)
+  })
+}
+
+syncRanks()
+watch(() => store.preferences.length, syncRanks)
+
+function onRankInput(id, e) {
+  ranks[id] = e.target.value
+}
+
+const hasDupRanks = computed(() => {
+  const values = Object.values(ranks).filter((v) => v !== '')
+  return new Set(values).size !== values.length
+})
+
+const hasEmptyRanks = computed(() =>
+  Object.values(ranks).some((v) => v === '' || v === null || v === undefined)
+)
+
+function removeTopic(id) {
+  delete ranks[id]
+  store.togglePreference(id)
+}
+
+function save() {
+  // сортируем массив preferences по значению ранга
+  const sorted = [...store.preferences].sort(
+    (a, b) => Number(ranks[a]) - Number(ranks[b])
+  )
+  store.preferences.splice(0, store.preferences.length, ...sorted)
+  // после сортировки пере-назначаем ранги по порядку
+  sorted.forEach((id, i) => {
+    ranks[id] = String(i + 1)
+  })
+  store.savePreferences()
+}
+
+function topicById(id) {
+  return store.allTopics.find((t) => t.id === id)
+}
 </script>
 
 <style scoped>
@@ -115,10 +180,18 @@ function save() { store.savePreferences() }
 .empty { padding: 30px; text-align: center; color: #6b7280; border: 1px dashed #d1d5db; border-radius: 10px; }
 .prefs { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .pref-item { display: flex; align-items: center; gap: 12px; border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px; }
-.num { width: 28px; height: 28px; border-radius: 50%; background: #eef2ff; color: #3b4cca; display: flex; align-items: center; justify-content: center; font-weight: 600; }
 .pref-body { flex: 1; display: flex; flex-direction: column; }
 .pref-actions { display: flex; gap: 6px; }
+.rank-input {
+  width: 56px;
+  padding: 6px;
+  text-align: center;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font: inherit;
+}
 .save-row { margin-top: 16px; display: flex; align-items: center; gap: 12px; }
 .saved { color: #166534; font-size: 14px; }
 .rules li { margin-bottom: 8px; }
+.error-msg { color: #dc2626; font-size: 13px; margin-top: 8px; }
 </style>

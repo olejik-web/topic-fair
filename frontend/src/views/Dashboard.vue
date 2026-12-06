@@ -24,14 +24,25 @@
           <h1>Мои темы</h1>
           <p class="muted">Управляйте темами и количеством мест для студентов.</p>
         </div>
-        <button class="btn primary" @click="showForm = true">+ Добавить тему</button>
+        <button
+          v-if="store.hasRole('teacher')"
+          class="btn primary"
+          @click="showForm = true"
+        >
+          + Добавить тему
+        </button>
       </div>
 
       <div class="notice">Все опубликованные темы появятся у студентов {{ publishDateLabel }} в 09:00.</div>
 
       <!-- Пустое состояние -->
       <div v-if="store.publishedTopics.length === 0" class="empty">
-        У вас пока нет тем. Нажмите «Добавить тему», чтобы создать первую.
+        <template v-if="store.hasRole('teacher')">
+          У вас пока нет тем. Нажмите «Добавить тему», чтобы создать первую.
+        </template>
+        <template v-else>
+          Опубликованных тем пока нет.
+        </template>
       </div>
 
       <div v-else class="list">
@@ -42,15 +53,16 @@
           </div>
           <p class="muted">{{ t.description }}</p>
           <p class="meta">{{ t.course }} · {{ t.slots }} места · выбор до {{ t.deadline }}</p>
+          <p v-if="t.candidatePrefs" class="meta">Предпочтения: {{ t.candidatePrefs }}</p>
         </div>
       </div>
     </div>
 
     <!-- Форма создания -->
-    <div v-if="showForm" class="modal">
+    <div v-if="showForm && store.hasRole('teacher')" class="modal">
       <div class="modal-box">
         <h2>Добавить тему</h2>
-        <p class="muted">Шаг 1 из 1 · Все поля обязательны</p>
+        <p class="muted">Шаг 1 из 1 · Все поля обязательны, кроме предпочтений</p>
 
         <label>
           Название темы
@@ -80,6 +92,15 @@
           Дедлайн выбора
           <input v-model="store.draft.deadline" type="date" />
           <span v-if="store.draftErrors.deadline" class="error">{{ store.draftErrors.deadline }}</span>
+        </label>
+
+        <label>
+          Предпочтения по кандидатам (необязательно)
+          <textarea
+            v-model="store.draft.candidatePrefs"
+            rows="2"
+            placeholder="Иванов А., Петрова В."
+          ></textarea>
         </label>
 
         <div class="actions">

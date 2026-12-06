@@ -3,8 +3,10 @@ import { ref, computed } from 'vue'
 
 export const useAppStore = defineStore('app', () => {
   // ---- РОЛЬ ----
-  const role = ref('teacher') // 'teacher' | 'student'
+  //const role = ref(localStorage.getItem('userRole') || 'teacher') // 'teacher' | 'student' | 'admin'
+  const role = ref(localStorage.getItem('userRole') || '')
   function setRole(r) { role.value = r }
+  function hasRole(...allowed) { return allowed.includes(role.value) }
 
   // ---- ПРЕПОДАВАТЕЛЬ ----
   // Темы, опубликованные преподавателем
@@ -18,6 +20,7 @@ export const useAppStore = defineStore('app', () => {
       deadline: '2026-12-25',
       status: 'published',
       supervisor: 'Иванов И.И.',
+      candidatePrefs: '',
     },
     {
       id: 2,
@@ -28,17 +31,22 @@ export const useAppStore = defineStore('app', () => {
       deadline: '2026-12-25',
       status: 'published',
       supervisor: 'Петрова А.С.',
+      candidatePrefs: '',
     },
   ])
 
   // Черновик новой темы
-  const draft = ref({
-    title: '',
-    description: '',
-    course: '4 курс · Прикладная информатика',
-    slots: 3,
-    deadline: '2026-12-25',
-  })
+  function emptyDraft() {
+    return {
+      title: '',
+      description: '',
+      course: '4 курс · Прикладная информатика',
+      slots: 3,
+      deadline: '2026-12-25',
+      candidatePrefs: '',
+    }
+  }
+  const draft = ref(emptyDraft())
 
   // Валидация формы
   const draftErrors = computed(() => {
@@ -68,13 +76,7 @@ export const useAppStore = defineStore('app', () => {
     publishedTopics.value.push(topic)
     justPublished.value = topic
     // сброс черновика
-    draft.value = {
-      title: '',
-      description: '',
-      course: '4 курс · Прикладная информатика',
-      slots: 3,
-      deadline: '2026-12-25',
-    }
+    draft.value = emptyDraft()
     return true
   }
 
@@ -121,25 +123,132 @@ export const useAppStore = defineStore('app', () => {
   }
 
   // ---- РЕЗУЛЬТАТ РАСПРЕДЕЛЕНИЯ ----
-  // Демо-результат (по правилу: при конфликте побеждает тот, у кого тема выше в списке)
-  const assignment = ref({
-    topicId: 2,
-    topicTitle: 'Аналитика обучения',
-    supervisor: 'Петрова А.С.',
-    explanation: {
-      title: 'Почему так',
-      text:
-        'Тема №1 в вашем списке досталась студенту, который указал её приоритетом №1 (у вас — №2). ' +
-        'Распределение проводилось по правилу: при конфликте побеждает тот, у кого тема выше в списке.',
-    },
+  const otherStudentsPreferences = ref([
+    {studentId: 'student_2', preferences: [2, 1]},
+    {studentId: 'student_3', preferences: [1, 2]},
+  ])
+
+  const distributionRun = ref(false)
+
+  const assignmentResult = computed(() => {
+    if(preferences.value.length === 0){ return null }
+    
+    // 1. Собираем предпочтения всех студентов
+    const allStudents = [
+      {studentId: 'current_user', preferences: preferences.value},
+      ...otherStudentsPreferences.value
+    ]
+     // 2. Создаем карту вместимости тем (сколько всего мест)
+    const topicSlots = {}
+    allTopics.value.forEach(t => {
+      topicSlots[t.id] = t.slots
+    })
+    // 3. Результаты
+    const result = {}
+
+    // 4. Имитируем алгоритм: идем по приоритетам (от 1-го к последнему)
+    // Максимальная длина списка предпочтений у любого студента
+    const maxPrefLength = Math.max(...allStudents.map(s => s.preferences.length))
+
+    for (let priorityIndex = 0; priorityIndex < maxPrefLength; priorityIndex++){
+      // На каждом шаге смотрим всех студентов, у кого есть тема с таким приоритетом
+      for (const student of allStudents){
+        const topicId = student.preferences[priorityIndex]
+        // У студента закончились предпочтения
+        if (topicId === undefined) continue
+        // Пропускаем, если студент уже получил тему на предыдущих шагах
+        if (result[student.studentId]) continue
+
+        // Проверяем, есть ли свободные места на эту тему
+        const topic = allTopics.value.find(t => t.id === topicId)
+        if (!topic) continue
+        // Сколько мест уже занято на эту тему
+        const taken = Object.values(result).filter((r) => r.topicId === topicId).length
+        if (taken < (topicSlots[topicId] ?? topic.slots)) {
+          result[student.studentId] = {
+            topicId,
+            priorityIndex: priorityIndex + 1,
+            topicTitle: topic.title,
+            supervisor: topic.supervisor,
+          }
+        }
+      }
+    }
+    // 5. Результат текущего пользователя
+    const myResult = result['current_user']
+    if (!myResult){
+      return{
+        status: 'unassigned',
+        message: 'К сожалению, все выбранные вами темы уже заняты студентами с более высоким приоритетом.'
+      }
+    }
+
+    // 6. Объяснение
+    const items = []
+    for (let i = 0; i < myResult.priorityIndex - 1; i++) {
+      const loserTopicId = preferences.value[i]
+      const loserTopic = allTopics.value.find((t) => t.id === loserTopicId)
+      if (!loserTopic) continue
+
+      const winners = Object.entries(result)
+        .filter(([sid, r]) => sid !== 'current_user' && r.topicId === loserTopicId)
+        .map(([sid]) => sid)
+
+      items.push({
+        topicTitle: loserTopic.title,
+        reason: winners.length
+          ? 'Квота занята теми, кого предпочел преподаватель.'
+          : 'Квота занята студентами с более высоким приоритетом.',
+      })
+    }
+
+    return {
+      status: 'assigned',
+      topicId: myResult.topicId,
+      topicTitle: myResult.topicTitle,
+      supervisor: myResult.supervisor,
+      explanation: {
+        title: 'Почему не достались другие темы',
+        items,
+        hasHigher: items.length > 0,
+      }
+    }
   })
 
+  // Функция для "проведения" распределения (вызывается по кнопке)
+  function runDistribution(){
+    // Сейчас мы просто даем сигнал, что распределение "проведено"
+    distributionRun.value = true
+  }
+
   return {
-    role, setRole,
-    publishedTopics, draft, draftErrors, isDraftValid, publishDate, justPublished, publishDraft,
-    allTopics, preferences, togglePreference, movePreference, isSelected,
-    takenBy, freeSlots,
-    preferencesSavedUntil, preferencesSavedAt, savePreferences,
-    assignment,
+    // role
+    role,
+    setRole,
+    hasRole,
+    // teacher
+    publishedTopics,
+    draft,
+    draftErrors,
+    isDraftValid,
+    publishDate,
+    justPublished,
+    publishDraft,
+    // student
+    allTopics,
+    preferences,
+    togglePreference,
+    movePreference,
+    isSelected,
+    takenBy,
+    freeSlots,
+    preferencesSavedUntil,
+    preferencesSavedAt,
+    savePreferences,
+    // results
+    assignmentResult,
+    runDistribution,
+    distributionRun,
+    otherStudentsPreferences,
   }
 })
