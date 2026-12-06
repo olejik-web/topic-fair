@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ярмарка тем — прототип</title>
+    <link rel="stylesheet" href="prototype.css">
+</head>
+<body class="page-index">
+
+<main class="catalog">
+    <h1>Ярмарка тем - прототип</h1>
+
+    <h2>Как пользоваться</h2>
+    <ul>
+        <li>Ссылка открывает страницу в нужном состоянии.</li>
+        <li>Роль в адресе показывает, кому экран доступен по матрице.</li>
+        <li>Кнопка «Назад» возвращает в оглавление.</li>
+    </ul>
+
+    <h2>Страницы и состояния</h2>
+    <table>
+        <thead>
+        <tr>
+            <th>Страница и файл</th>
+            <th>Состояния</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr>
+            <td>
+                <a href="publication.html">Публикация темы (UC-01)</a>
+                <span class="file-name">publication.html</span>
+            </td>
+            <td>
+                <ul class="state-list">
+                    <li><a href="publication.html?state=pub-topic&role=teacher">Публикация темы</a> <span>— преподаватель</span>
+                    </li>
+                    <li><a href="publication.html?state=pub-saved&role=teacher">Тема опубликована</a> <span>— предпочтения не указаны</span>
+                    </li>
+                    <li><a href="publication.html?state=pub-topic&role=student">Студенту недоступно</a></li>
+                    <li><a href="publication.html?state=pub-topic&role=admin">Администратору недоступно</a></li>
+                </ul>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <a href="preferences.html">Список предпочтений (UC-02)</a>
+                <span class="file-name">preferences.html</span>
+            </td>
+            <td>
+                <ul class="state-list">
+                    <li><a href="preferences.html?state=pref-list&role=student">Список предпочтений</a>
+                        <span>— студент</span></li>
+                    <li><a href="preferences.html?state=pref-tie&role=student">Две темы на одном месте</a> <span>— шаг 2а</span>
+                    </li>
+                    <li><a href="preferences.html?state=pref-list&role=teacher">Преподавателю недоступно</a></li>
+                    <li><a href="preferences.html?state=pref-list&role=admin">Администратору недоступно</a></li>
+                </ul>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <a href="result.html">Мой результат (UC-03)</a>
+                <span class="file-name">result.html</span>
+            </td>
+            <td>
+                <ul class="state-list">
+                    <li><a href="result.html?state=my-result&role=student">Тема и объяснения</a></li>
+                    <li><a href="result.html?state=my-result-no-exp&role=student">Нет тем выше полученной</a> <span>— шаг 2а</span>
+                    </li>
+                </ul>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+
+</body>
+</html>
