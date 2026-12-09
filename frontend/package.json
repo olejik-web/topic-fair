@@ -11,7 +11,9 @@
     "format": "prettier --write src/"
   },
   "dependencies": {
+    "axios": "^1.22.0",
     "pinia": "^4.1.0",
+    "@vue/devtools-api": "^8.0.0",
     "vue": "^3.5.42",
     "vue-router": "^4.6.5"
   },
