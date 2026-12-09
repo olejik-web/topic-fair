@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мой результат — Ярмарка тем</title>
+    <link rel="stylesheet" href="prototype.css">
+</head>
+<body data-default-state="my-result" data-default-role="student">
+
+<main>
+    <!-- UC-03: Мой результат -->
+    <section class="screen">
+        <h2>Мой результат</h2>
+        <p id="mr-result" class="result-topic"></p>
+        <div id="mr-explanations">
+            <h3>Почему не достались другие темы</h3>
+            <div id="mr-explanation-list"></div>
+        </div>
+        <p id="mr-no-exp" class="hidden">В вашем списке нет тем выше полученной. Объяснений нет.</p>
+        <div id="mr-rule1" class="rule1-note">
+            <p>Отсутствие нарушающей пары не исключает выгодный обмен темами между двумя студентами. Такой обмен
+                возможен. Его ограничивают предпочтения преподавателей. Само распределение обмену не мешает.</p>
+        </div>
+        <button id="mr-back" class="back-link" type="button">Назад</button>
+    </section>
+
+    <!-- Переключатель роли -->
+    <div id="role-switcher" class="role-switcher">
+        <span>Роль:</span>
+        <label><input type="radio" name="role" value="student"> Студент</label>
+        <label><input type="radio" name="role" value="teacher"> Преподаватель</label>
+        <label><input type="radio" name="role" value="admin"> Админ</label>
+    </div>
+</main>
+
+<script src="prototype.js"></script>
+</body>
+</html>

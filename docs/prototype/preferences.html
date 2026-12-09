@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Список предпочтений — Ярмарка тем</title>
+    <link rel="stylesheet" href="prototype.css">
+</head>
+<body data-default-state="pref-list" data-default-role="student">
+
+<main>
+    <!-- UC-02: Список предпочтений -->
+    <section class="screen">
+        <h2>Список предпочтений</h2>
+        <p class="meta">Дедлайн не наступил. Темы с квотами - только для чтения.</p>
+        <div id="pl-available" class="card-list"></div>
+        <div id="pl-my" class="form">
+            <h3>Мой список</h3>
+            <p class="meta">Введите номер ранга (1, 2, 3...) для каждой темы. Два одинаковых номера не сохраняются.</p>
+            <div id="pl-entry-list"></div>
+            <div id="pl-dup" class="error-msg hidden">Два одинаковых номера ранга. Исправьте порядок.</div>
+            <div class="btn-row">
+                <button id="pl-save" type="button" disabled>Сохранить</button>
+            </div>
+            <p id="pl-journal" class="success-text hidden">Изменение записано в журнал.</p>
+        </div>
+        <button id="pl-back" class="back-link" type="button">Назад</button>
+    </section>
+
+    <!-- Переключатель роли -->
+    <div id="role-switcher" class="role-switcher">
+        <span>Роль:</span>
+        <label><input type="radio" name="role" value="student"> Студент</label>
+        <label><input type="radio" name="role" value="teacher"> Преподаватель</label>
+        <label><input type="radio" name="role" value="admin"> Админ</label>
+    </div>
+</main>
+
+<script src="prototype.js"></script>
+</body>
+</html>
