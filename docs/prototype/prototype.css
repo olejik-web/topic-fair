@@ -1,0 +1,139 @@
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #1c2833;
+  background: #f4f6f8;
+}
+
+main {
+  max-width: 640px;
+  margin: 2rem auto 5.5rem;
+  background: #fff;
+  border: 1px solid #d5dbe3;
+  border-radius: 8px;
+  padding: 1.75rem 1.5rem 1.5rem;
+}
+
+.catalog { max-width: 920px; }
+.catalog h1 { font-size: 1.5rem; font-weight: 650; margin-bottom: 0.4rem; }
+.catalog h2 { margin-top: 1.4rem; }
+.catalog ul { margin: 0.35rem 0 0 1.15rem; }
+.catalog table { width: 100%; border-collapse: collapse; margin-top: 0.6rem; }
+.catalog th, .catalog td { text-align: left; vertical-align: top; padding: 0.75rem 0.6rem 0.75rem 0; border-top: 1px solid #e6ebf0; }
+.catalog th { font-size: 13px; color: #5c6b7a; font-weight: 650; }
+.catalog a { color: #1f3a5f; }
+.file-name { display: block; margin-top: 0.15rem; font-size: 12px; color: #5c6b7a; }
+.state-list { list-style: none; margin: 0; padding: 0; }
+.state-list li { margin-bottom: 0.35rem; }
+.state-list span { color: #5c6b7a; }
+
+h2 { font-size: 1.35rem; font-weight: 650; margin-bottom: 0.35rem; }
+h3 { font-size: 15px; font-weight: 650; margin-bottom: 0.45rem; }
+
+.screen { display: block; }
+
+.form label, .form textarea, .form input[type="text"], .form input[type="number"] {
+  display: block;
+  width: 100%;
+}
+
+.form label { margin-bottom: 0.85rem; }
+.form input[type="text"], .form input[type="number"], .form textarea {
+  margin-top: 0.25rem;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid #c5ced6;
+  border-radius: 4px;
+  font: inherit;
+  color: inherit;
+  background: #fff;
+}
+
+.form input[type="number"] { max-width: 6rem; }
+
+button {
+  padding: 0.45rem 1rem;
+  border: 1px solid #1f3a5f;
+  border-radius: 4px;
+  background: #1f3a5f;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled { opacity: 0.4; cursor: default; }
+button:hover:not(:disabled) { background: #2a4d7a; }
+
+.back-link {
+  display: inline-block;
+  margin-top: 1.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #1f3a5f;
+  font-size: 14px;
+}
+
+button.back-link:hover,
+button.back-link:hover:not(:disabled) {
+  background: none;
+  color: #1f3a5f;
+  text-decoration: underline;
+}
+
+.btn-row { display: flex; gap: 0.6rem; margin-top: 0.25rem; }
+
+.card-list { margin: 1rem 0; }
+
+.topic-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #d5dbe3;
+  border-radius: 6px;
+  margin-bottom: 0.4rem;
+  background: #fff;
+}
+
+.topic-quota { color: #5c6b7a; font-size: 13px; white-space: nowrap; }
+
+.rank-entry { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.45rem; }
+.rank-entry .rank-num { width: 52px; flex-shrink: 0; text-align: center; padding: 0.3rem; border: 1px solid #c5ced6; border-radius: 4px; font: inherit; }
+.rank-entry .rank-topic { flex: 1; display: flex; justify-content: space-between; gap: 0.75rem; align-items: baseline; }
+.rank-entry .rank-remove button { padding: 0.2rem 0.55rem; font-size: 13px; border-color: #a33b32; background: #fdecea; color: #a33b32; }
+.rank-entry .rank-remove button:hover { background: #f6d4d1; }
+
+.meta { font-size: 13px; color: #5c6b7a; margin-bottom: 0.85rem; }
+
+.success-text { color: #1e7a46; font-weight: 650; margin-bottom: 0.5rem; }
+.error-msg { color: #a33b32; font-size: 13px; margin-top: 0.5rem; }
+
+.rule1-note { margin-top: 1.1rem; padding: 0.7rem 0.85rem; background: #faf6ee; border-left: 3px solid #c4a15a; font-size: 14px; }
+
+.result-topic { font-size: 1.05rem; font-weight: 650; margin: 0.85rem 0; }
+.explanation-item { padding: 0.55rem 0; border-bottom: 1px solid #e6ebf0; }
+.explanation-item strong { font-weight: 650; }
+.reason { color: #5c6b7a; font-size: 14px; }
+
+.role-switcher {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: #fff;
+  padding: 0.45rem 1rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-size: 13px;
+  border-top: 1px solid #d5dbe3;
+}
+
+.role-switcher span { font-weight: 650; }
+.role-switcher label { cursor: pointer; }
+
+.hidden { display: none !important; }

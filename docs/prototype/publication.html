@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Публикация темы — Ярмарка тем</title>
+<link rel="stylesheet" href="prototype.css">
+</head>
+<body data-default-state="pub-topic" data-default-role="teacher">
+
+<main>
+  <!-- UC-01: Публикация темы -->
+  <section class="screen">
+    <h2>Публикация темы с квотой</h2>
+    <div id="pt-form" class="form">
+      <label>Название темы
+        <input id="pt-name" type="text" placeholder="Например: Индексация полнотекстовых документов">
+      </label>
+      <label>Квота мест
+        <input id="pt-quota" type="number" min="1" value="3">
+      </label>
+      <label>Предпочтения по кандидатам (необязательно)
+        <textarea id="pt-prefs" rows="3" placeholder="Иванов А., Петрова В."></textarea>
+      </label>
+      <button id="pt-save" type="button">Сохранить тему</button>
+    </div>
+    <div id="pt-success" class="form hidden">
+      <p class="success-text">Тема опубликована</p>
+      <p id="pt-summary"></p>
+    </div>
+    <button id="pt-back" class="back-link" type="button">Назад</button>
+  </section>
+
+  <!-- Переключатель роли -->
+  <div id="role-switcher" class="role-switcher">
+    <span>Роль:</span>
+    <label><input type="radio" name="role" value="student"> Студент</label>
+    <label><input type="radio" name="role" value="teacher"> Преподаватель</label>
+    <label><input type="radio" name="role" value="admin"> Админ</label>
+  </div>
+</main>
+
+<script src="prototype.js"></script>
+</body>
+</html>
