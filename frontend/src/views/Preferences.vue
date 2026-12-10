@@ -12,9 +12,12 @@
       <h1>Найдите свою тему</h1>
       <p class="muted">Добавляйте темы, затем расставьте их по важности.</p>
 
-      <div v-if="store.allTopics.length === 0" class="empty">Тем пока нет.</div>
+      <!-- Состояния загрузки/ошибки/пустоты -->
+      <div v-if="store.allTopicsLoading" class="empty">Загрузка тем...</div>
+      <div v-else-if="store.allTopicsError" class="error">{{ store.allTopicsError }}</div>
+      <div v-else-if="store.allTopics.length === 0" class="empty">Тем пока нет.</div>
 
-      <div class="cards">
+      <div v-else class="cards">
         <div
           v-for="t in store.allTopics"
           :key="t.id"
@@ -77,8 +80,12 @@
         </p>
 
         <div class="save-row">
-          <button class="btn primary" :disabled="hasDupRanks || hasEmptyRanks" @click="save">
-            Сохранить предпочтения
+          <button
+            class="btn primary"
+            :disabled="hasDupRanks || hasEmptyRanks || saving"
+            @click="save"
+          >
+            {{ saving ? 'Сохранение...' : 'Сохранить предпочтения' }}
           </button>
           <span v-if="store.preferencesSavedAt" class="saved">
             Предпочтения сохранены до {{ store.preferencesSavedUntil }}. Можно менять до дедлайна.
@@ -103,10 +110,15 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch } from 'vue'
+import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { useAppStore } from '../stores/app'
 const store = useAppStore()
 const tab = ref('feed')
+const saving = ref(false)
+
+onMounted(() => {
+  store.fetchAllTopics()
+})
 
 const ranks = reactive({})
 
@@ -142,17 +154,26 @@ function removeTopic(id) {
   store.togglePreference(id)
 }
 
-function save() {
-  // сортируем массив preferences по значению ранга
-  const sorted = [...store.preferences].sort(
-    (a, b) => Number(ranks[a]) - Number(ranks[b])
-  )
-  store.preferences.splice(0, store.preferences.length, ...sorted)
-  // после сортировки пере-назначаем ранги по порядку
-  sorted.forEach((id, i) => {
-    ranks[id] = String(i + 1)
-  })
-  store.savePreferences()
+async function save() {
+  if (saving.value) return
+  saving.value = true
+  try {
+    // сортируем массив preferences по значению ранга
+    const sorted = [...store.preferences].sort(
+      (a, b) => Number(ranks[a]) - Number(ranks[b])
+    )
+    store.preferences.splice(0, store.preferences.length, ...sorted)
+    // после сортировки пере-назначаем ранги по порядку
+    sorted.forEach((id, i) => {
+      ranks[id] = String(i + 1)
+    })
+    const success = await store.savePreferences()
+    if (!success) {
+      alert('Не удалось сохранить предпочтения. Попробуйте ещё раз.')
+    }
+  } finally {
+    saving.value = false
+  }
 }
 
 function topicById(id) {

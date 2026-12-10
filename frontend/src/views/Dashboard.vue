@@ -1,64 +1,79 @@
 <template>
   <div class="page">
-    <!-- Экран подтверждения -->
-    <div v-if="store.justPublished" class="success">
-      <h2>Тема опубликована</h2>
-      <p class="highlight">
-        Студенты увидят её с {{ publishDateLabel }}, 09:00
-      </p>
-      <p class="muted">
-        До этого момента тема доступна только вам. Все студенты получат доступ одновременно.
-      </p>
-      <div class="card">
-        <h3>{{ store.justPublished.title }}</h3>
-        <p>{{ store.justPublished.course }}</p>
-        <p>{{ store.justPublished.slots }} места · выбор до {{ store.justPublished.deadline }}</p>
-      </div>
-      <button class="btn primary" @click="store.justPublished = null">Вернуться к моим темам</button>
+    <!-- 1. СОСТОЯНИЯ ЗАГРУЗКИ И ОШИБКИ -->
+    <div v-if="store.topicsLoading" class="empty">
+      Загрузка тем...
+    </div>
+    <div v-else-if="store.topicsError" class="error">
+      {{ store.topicsError }}
     </div>
 
-    <!-- Список тем -->
-    <div v-else>
-      <div class="header-row">
-        <div>
-          <h1>Мои темы</h1>
-          <p class="muted">Управляйте темами и количеством мест для студентов.</p>
+    <!-- 2. ОСНОВНОЙ КОНТЕНТ (показывается, если загрузка успешна) -->
+    <template v-else>
+      
+      <!-- ЭКРАН ПОДТВЕРЖДЕНИЯ -->
+      <div v-if="store.justPublished" class="success">
+        <h2>Тема опубликована</h2>
+        <p class="highlight">
+          Студенты увидят её с {{ publishDateLabel }}, 09:00
+        </p>
+        <p class="muted">
+          До этого момента тема доступна только вам. Все студенты получат доступ одновременно.
+        </p>
+        <div class="card">
+          <h3>{{ store.justPublished.title }}</h3>
+          <p>{{ store.justPublished.course }}</p>
+          <p>{{ store.justPublished.slots }} места · выбор до {{ store.justPublished.deadline }}</p>
         </div>
-        <button
-          v-if="store.hasRole('teacher')"
-          class="btn primary"
-          @click="showForm = true"
-        >
-          + Добавить тему
-        </button>
+        <button class="btn primary" @click="store.justPublished = null">Вернуться к моим темам</button>
       </div>
 
-      <div class="notice">Все опубликованные темы появятся у студентов {{ publishDateLabel }} в 09:00.</div>
-
-      <!-- Пустое состояние -->
-      <div v-if="store.publishedTopics.length === 0" class="empty">
-        <template v-if="store.hasRole('teacher')">
-          У вас пока нет тем. Нажмите «Добавить тему», чтобы создать первую.
-        </template>
-        <template v-else>
-          Опубликованных тем пока нет.
-        </template>
-      </div>
-
-      <div v-else class="list">
-        <div v-for="t in store.publishedTopics" :key="t.id" class="card">
-          <div class="card-head">
-            <h3>{{ t.title }}</h3>
-            <span class="badge">Опубликована</span>
+      <!-- СПИСОК ТЕМ -->
+      <div v-else>
+        <div class="header-row">
+          <div>
+            <h1>Мои темы</h1>
+            <p class="muted">Управляйте темами и количеством мест для студентов.</p>
           </div>
-          <p class="muted">{{ t.description }}</p>
-          <p class="meta">{{ t.course }} · {{ t.slots }} места · выбор до {{ t.deadline }}</p>
-          <p v-if="t.candidatePrefs" class="meta">Предпочтения: {{ t.candidatePrefs }}</p>
+          <button
+            v-if="store.hasRole('teacher')"
+            class="btn primary"
+            @click="showForm = true"
+          >
+            + Добавить тему
+          </button>
+        </div>
+
+        <div class="notice">
+          Все опубликованные темы появятся у студентов {{ publishDateLabel }} в 09:00.
+        </div>
+
+        <!-- ПУСТОЕ СОСТОЯНИЕ -->
+        <div v-if="store.publishedTopics.length === 0" class="empty">
+          <template v-if="store.hasRole('teacher')">
+            У вас пока нет тем. Нажмите «Добавить тему», чтобы создать первую.
+          </template>
+          <template v-else>
+            Опубликованных тем пока нет.
+          </template>
+        </div>
+
+        <!-- СПИСОК -->
+        <div v-else class="list">
+          <div v-for="t in store.publishedTopics" :key="t.id" class="card">
+            <div class="card-head">
+              <h3>{{ t.title }}</h3>
+              <span class="badge">Опубликована</span>
+            </div>
+            <p class="muted">{{ t.description }}</p>
+            <p class="meta">{{ t.course }} · {{ t.slots }} места · выбор до {{ t.deadline }}</p>
+            <p v-if="t.candidatePrefs" class="meta">Предпочтения: {{ t.candidatePrefs }}</p>
+          </div>
         </div>
       </div>
-    </div>
+    </template>
 
-    <!-- Форма создания -->
+    <!-- 3. МОДАЛЬНОЕ ОКНО (всегда доступно, если showForm === true) -->
     <div v-if="showForm && store.hasRole('teacher')" class="modal">
       <div class="modal-box">
         <h2>Добавить тему</h2>
@@ -113,17 +128,30 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useAppStore } from '../stores/app'
+
 const store = useAppStore()
 const showForm = ref(false)
 
-const publishDateLabel = computed(() =>
-  new Date(store.publishDate).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
-)
+// Загружаем темы при открытии страницы
+onMounted(() => {
+  store.fetchPublishedTopics()
+})
 
-function submit() {
-  if (store.publishDraft()) showForm.value = false
+// Безопасное вычисление даты (если store.publishDate вдруг undefined)
+const publishDateLabel = computed(() => {
+  if (!store.publishDate) return 'скоро'
+  return new Date(store.publishDate).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
+})
+
+// Отправка формы
+async function submit() {
+  // publishDraft теперь асинхронный, поэтому используем await
+  const success = await store.publishDraft()
+  if (success) {
+    showForm.value = false
+  }
 }
 </script>
 
@@ -138,6 +166,7 @@ function submit() {
 .muted { color: #6b7280; }
 .meta { color: #374151; font-size: 14px; }
 .empty { padding: 30px; text-align: center; color: #6b7280; border: 1px dashed #d1d5db; border-radius: 10px; }
+.error { padding: 16px; background: #fee2e2; color: #991b1b; border-radius: 8px; margin-bottom: 16px; }
 .btn { padding: 8px 14px; border-radius: 8px; border: 1px solid #d1d5db; background: #fff; cursor: pointer; }
 .btn.primary { background: #3b4cca; color: #fff; border-color: #3b4cca; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
@@ -147,7 +176,6 @@ label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
 input, textarea { padding: 8px; border: 1px solid #d1d5db; border-radius: 8px; font: inherit; }
 .row { display: flex; gap: 12px; }
 .row label { flex: 1; }
-.error { color: #dc2626; font-size: 12px; }
 .actions { display: flex; gap: 10px; margin-top: 8px; }
 .success { text-align: center; padding: 30px; }
 .highlight { font-size: 20px; color: #3b4cca; font-weight: 600; }

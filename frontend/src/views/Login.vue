@@ -51,16 +51,22 @@
           {{ loading ? 'Вход…' : 'Войти' }}
         </button>
 
-        <p v-if="useMock" class="hint">
-          Бэкенд недоступен — используется демо-вход. Любой email + пароль от 6 символов.
-        </p>
+        <!-- Демо-вход: только если явно включён флаг ИЛИ бэкенд вернул 404 -->
+        <div v-if="demoAvailable" class="demo-block">
+          <p class="hint">
+            Бэкенд недоступен. Можно войти в демо-режиме (любой email + пароль от 6 символов).
+          </p>
+          <button type="button" class="btn demo" @click="doDemoLogin" :disabled="loading">
+            Войти в демо-режиме
+          </button>
+        </div>
       </form>
     </div>
   </div>
 </template>
 
 <script setup>
-import { reactive, ref } from 'vue'
+import { reactive, ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import service from '../ax/query'
 import { useAppStore } from '../stores/app'
@@ -77,7 +83,12 @@ const form = reactive({
 const errors = reactive({ email: '', password: '' })
 const serverError = ref('')
 const loading = ref(false)
-const useMock = ref(false)
+// Флаг "бэкенд недоступен" (404 или сеть), но НЕ выполняем вход автоматически
+const backendUnavailable = ref(false)
+
+const demoAvailable = computed(() => {
+  return import.meta.env.VITE_DEMO_MODE === 'true' || backendUnavailable.value
+})
 
 function validate() {
   errors.email = ''
@@ -97,6 +108,7 @@ function redirectByRole() {
 
 async function onSubmit() {
   serverError.value = ''
+  backendUnavailable.value = false
   if (!validate()) return
 
   loading.value = true
@@ -124,8 +136,9 @@ async function onSubmit() {
     if (status === 401) {
       serverError.value = 'Неверный email или пароль'
     } else if (status === 404 || !err?.response) {
-      useMock.value = true
-      mockLogin()
+      // Бэкенд недоступен — показываем кнопку демо-входа, но НЕ логиним автоматически
+      backendUnavailable.value = true
+      serverError.value = 'Бэкенд недоступен. Можно войти в демо-режиме.'
     } else {
       serverError.value = 'Ошибка сервера. Попробуйте позже.'
       console.error(err)
@@ -135,9 +148,9 @@ async function onSubmit() {
   }
 }
 
-// Запасной демо-вход, если API недоступен
-function mockLogin() {
-  const fakeToken = 'demo.' + btoa(`${form.email}:${Date.now()}`)
+// Демо-вход — только по явному клику
+function doDemoLogin() {
+  const fakeToken = 'demo.' + btoa(`${form.email || 'demo@example.com'}:${Date.now()}`)
   localStorage.setItem('apiToken', fakeToken)
   localStorage.setItem('userRole', form.role)
   store.setRole(form.role)
