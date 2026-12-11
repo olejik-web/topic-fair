@@ -136,13 +136,14 @@ const showForm = ref(false)
 
 // Загружаем темы при открытии страницы
 onMounted(() => {
+  store.fetchRoundInfo()
   store.fetchPublishedTopics()
 })
 
-// Безопасное вычисление даты (если store.publishDate вдруг undefined)
+// Безопасное вычисление даты (если store.roundInfo.publishDate вдруг undefined)
 const publishDateLabel = computed(() => {
-  if (!store.publishDate) return 'скоро'
-  return new Date(store.publishDate).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
+  if (!store.roundInfo.publishDate) return 'скоро'
+  return new Date(store.roundInfo.publishDate).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
 })
 
 // Отправка формы

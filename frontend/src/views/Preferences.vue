@@ -50,6 +50,9 @@
         Вы пока не выбрали ни одной темы. Перейдите в «Ленту тем» и добавьте несколько.
       </div>
 
+      <div v-if="!isDeadlinePassed" class="alert">
+        Дедлайн выбора тем прошел. Изменение предпочтений недоступно.
+      </div>
       <div v-else>
         <p class="meta">
           Введите номер ранга (1, 2, 3...) для каждой темы. Два одинаковых номера не сохраняются.
@@ -117,6 +120,7 @@ const tab = ref('feed')
 const saving = ref(false)
 
 onMounted(() => {
+  store.fetchRoundInfo()
   store.fetchAllTopics()
 })
 
@@ -149,6 +153,11 @@ const hasEmptyRanks = computed(() =>
   Object.values(ranks).some((v) => v === '' || v === null || v === undefined)
 )
 
+const isDeadlinePassed = computed(() => {
+  if (!store.roundInfo.deadline) return false
+  return new Date() > new Date(store.roundInfo.deadline)
+})
+
 function removeTopic(id) {
   delete ranks[id]
   store.togglePreference(id)
@@ -168,8 +177,10 @@ async function save() {
       ranks[id] = String(i + 1)
     })
     const success = await store.savePreferences()
-    if (!success) {
-      alert('Не удалось сохранить предпочтения. Попробуйте ещё раз.')
+    if (success) {
+      alert('Изменение записано в журнал. Предпочтения сохранены.')
+    } else {
+      alert('Не удалось сохранить предпочтения.')
     }
   } finally {
     saving.value = false

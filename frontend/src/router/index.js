@@ -35,14 +35,17 @@ const router = createRouter({
 })
 
 // Проверка ролей
-// router.beforeEach((to) => {
-//   const store = useAppStore()
-//   if (to.meta.public) return true
-//   if (!store.role) return { name: 'Login' }
-//   if (to.meta.roles && !to.meta.roles.includes(store.role)) {
-//     return store.role === 'student' ? { name: 'Preferences' } : { name: 'Dashboard' }
-//   }
-//   return true
-// })
+router.beforeEach((to) => {
+  const store = useAppStore()
+  // 1. Если страница публичная (например, логин) — пропускаем
+  if (to.meta.public) return true
+  // 2. Если пользователь не авторизован
+  if (!store.role) return { name: 'Login' }
+  // 3. Если у страницы есть требования к ролям, и роль пользователя не подходит
+  if (to.meta.roles && !to.meta.roles.includes(store.role)) {
+    return store.role === 'student' ? { name: 'Preferences' } : { name: 'Dashboard' }
+  }
+  return true
+})
 
 export default router

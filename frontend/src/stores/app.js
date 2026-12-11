@@ -82,7 +82,7 @@ export const useAppStore = defineStore('app', () => {
   const isDraftValid = computed(() => Object.keys(draftErrors.value).length === 0)
 
   // Публикация
-  const publishDate = ref('2026-12-10T09:00:00')
+  //const publishDate = ref('2026-12-10T09:00:00')
   const justPublished = ref(null) // последняя опубликованная тема — для экрана подтверждения
 
   // function publishDraft() {
@@ -111,6 +111,16 @@ export const useAppStore = defineStore('app', () => {
     } catch (err) {
       console.error('Ошибка публикации', err)
       return false
+    }
+  }
+
+  const roundInfo = ref({deadline: null, publishDate: null})
+  async function fetchRoundInfo(){
+    try {
+      const { data } = await service.get('/round') // Предполагаемый эндпоинт
+      roundInfo.value = data
+    } catch (err) {
+      console.error('Ошибка загрузки информации о раунде', err)
     }
   }
 
@@ -322,7 +332,7 @@ export const useAppStore = defineStore('app', () => {
     draft,
     draftErrors,
     isDraftValid,
-    publishDate,
+    //publishDate,
     justPublished,
     publishDraft,
     topicsLoading, 
@@ -350,7 +360,9 @@ export const useAppStore = defineStore('app', () => {
     distributionRun,
     fetchResult,
     resultLoading,
-    resultError
+    resultError,
     //otherStudentsPreferences,
+    roundInfo, 
+    fetchRoundInfo
   }
 })

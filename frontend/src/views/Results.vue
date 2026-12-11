@@ -14,10 +14,9 @@
       <router-link to="/preferences" class="btn primary">Перейти к выбору тем</router-link>
     </div>
 
-    <!-- 2-е Состояние -->
+    <!-- 2-е Состояние: Ожидание -->
     <div v-else-if="!store.distributionRun" class="card">
-      <p>Ваши предпочтения сохранены. Нажмите кнопку ниже, чтобы запустить распределение.</p>
-      <button class="btn primary" @click="store.runDistribution()">Провести распределение</button>
+      <p>Распределение еще не проведено администратором. Пожалуйста, ожидайте.</p>
     </div>
 
     <!-- 3-е Состояние -->
