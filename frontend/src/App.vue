@@ -36,7 +36,7 @@ function logout() {
   localStorage.removeItem('userName')
   localStorage.removeItem('userRole')
   //store.setRole('teacher')
-  store.setRole()
+  store.setRole('')
   router.push('/login')
 }
 </script>

@@ -59,10 +59,10 @@ export const useAppStore = defineStore('app', () => {
   function emptyDraft() {
     return {
       title: '',
-      description: '',
-      course: '4 курс · Прикладная информатика',
+      // description: '',
+      // course: '4 курс · Прикладная информатика',
       slots: 3,
-      deadline: '2026-12-25',
+      // deadline: '2026-12-25',
       candidatePrefs: '',
     }
   }
@@ -72,10 +72,10 @@ export const useAppStore = defineStore('app', () => {
   const draftErrors = computed(() => {
     const e = {}
     if (!draft.value.title.trim()) e.title = 'Укажите название темы'
-    if (!draft.value.description.trim()) e.description = 'Добавьте краткое описание'
+    // if (!draft.value.description.trim()) e.description = 'Добавьте краткое описание'
     if (!draft.value.slots || draft.value.slots < 1) e.slots = 'Минимум 1 место'
-    if (!draft.value.deadline) e.deadline = 'Укажите дедлайн'
-    else if (new Date(draft.value.deadline) < new Date()) e.deadline = 'Дедлайн уже прошёл'
+    // if (!draft.value.deadline) e.deadline = 'Укажите дедлайн'
+    // else if (new Date(draft.value.deadline) < new Date()) e.deadline = 'Дедлайн уже прошёл'
     return e
   })
 
@@ -177,7 +177,13 @@ export const useAppStore = defineStore('app', () => {
   }
 
   // Сохранение предпочтений
-  const preferencesSavedUntil = ref('2026-12-25')
+  //const preferencesSavedUntil = ref('2026-12-25')
+  const preferencesSavedUntil = computed(() => {
+    if (!roundInfo.value.deadline) return '—'
+    return new Date(roundInfo.value.deadline).toLocaleDateString('ru-RU', { 
+      day: 'numeric', month: 'long', year: 'numeric' 
+    })
+  })
   const preferencesSavedAt = ref(null)
   async function savePreferences() {
     // preferencesSavedAt.value = new Date().toISOString()
@@ -289,18 +295,18 @@ export const useAppStore = defineStore('app', () => {
   const resultError = ref(null)
 
   // Функция для "проведения" распределения (вызывается по кнопке)
-  async function runDistribution(){
-    // Сейчас мы просто даем сигнал, что распределение "проведено"
-    //distributionRun.value = true
-    try{
-      // Отправляем запрос на бэкенд, чтобы он провел распределение
-      const { data } = await service.post('/distribution/run') 
-      assignmentResult.value = data
-      distributionRun.value = true
-    } catch (err){
-      console.error(err)
-    }
-  }
+  // async function runDistribution(){
+  //   // Сейчас мы просто даем сигнал, что распределение "проведено"
+  //   //distributionRun.value = true
+  //   try{
+  //     // Отправляем запрос на бэкенд, чтобы он провел распределение
+  //     const { data } = await service.post('/distribution/run') 
+  //     assignmentResult.value = data
+  //     distributionRun.value = true
+  //   } catch (err){
+  //     console.error(err)
+  //   }
+  // }
   async function fetchResult(){
     resultLoading.value = true
     resultError.value = null
@@ -356,7 +362,7 @@ export const useAppStore = defineStore('app', () => {
 
     // results
     assignmentResult,
-    runDistribution,
+    //runDistribution,
     distributionRun,
     fetchResult,
     resultLoading,

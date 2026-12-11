@@ -15,16 +15,18 @@
       <div v-if="store.justPublished" class="success">
         <h2>Тема опубликована</h2>
         <p class="highlight">
-          Студенты увидят её с {{ publishDateLabel }}, 09:00
+          {{ store.justPublished.title }}, квота: {{ store.justPublished.slots }}
         </p>
         <p class="muted">
-          До этого момента тема доступна только вам. Все студенты получат доступ одновременно.
+          {{ store.justPublished.candidatePrefs 
+            ? `Предпочтения: ${store.justPublished.candidatePrefs}` 
+            : 'Предпочтения не указаны.' }}
         </p>
-        <div class="card">
+        <!-- <div class="card">
           <h3>{{ store.justPublished.title }}</h3>
           <p>{{ store.justPublished.course }}</p>
           <p>{{ store.justPublished.slots }} места · выбор до {{ store.justPublished.deadline }}</p>
-        </div>
+        </div> -->
         <button class="btn primary" @click="store.justPublished = null">Вернуться к моим темам</button>
       </div>
 
@@ -44,18 +46,19 @@
           </button>
         </div>
 
-        <div class="notice">
+        <!-- <div class="notice">
           Все опубликованные темы появятся у студентов {{ publishDateLabel }} в 09:00.
-        </div>
+        </div> -->
+        
 
         <!-- ПУСТОЕ СОСТОЯНИЕ -->
         <div v-if="store.publishedTopics.length === 0" class="empty">
-          <template v-if="store.hasRole('teacher')">
+          <!-- <template v-if="store.hasRole('teacher')">
             У вас пока нет тем. Нажмите «Добавить тему», чтобы создать первую.
           </template>
           <template v-else>
             Опубликованных тем пока нет.
-          </template>
+          </template> -->
         </div>
 
         <!-- СПИСОК -->
@@ -65,8 +68,9 @@
               <h3>{{ t.title }}</h3>
               <span class="badge">Опубликована</span>
             </div>
-            <p class="muted">{{ t.description }}</p>
-            <p class="meta">{{ t.course }} · {{ t.slots }} места · выбор до {{ t.deadline }}</p>
+            <!-- <p class="muted">{{ t.description }}</p>
+            <p class="meta">{{ t.course }} · {{ t.slots }} места · выбор до {{ t.deadline }}</p> -->
+            <p class="meta">Квота: {{ t.slots }} мест</p>
             <p v-if="t.candidatePrefs" class="meta">Предпочтения: {{ t.candidatePrefs }}</p>
           </div>
         </div>
@@ -86,6 +90,12 @@
         </label>
 
         <label>
+          Квота мест
+          <input v-model.number="store.draft.slots" type="number" min="1" />
+          <span v-if="store.draftErrors.slots" class="error">{{ store.draftErrors.slots }}</span>
+        </label>
+
+        <!-- <label>
           Краткое описание
           <textarea v-model="store.draft.description" rows="3"></textarea>
           <span v-if="store.draftErrors.description" class="error">{{ store.draftErrors.description }}</span>
@@ -107,7 +117,7 @@
           Дедлайн выбора
           <input v-model="store.draft.deadline" type="date" />
           <span v-if="store.draftErrors.deadline" class="error">{{ store.draftErrors.deadline }}</span>
-        </label>
+        </label> -->
 
         <label>
           Предпочтения по кандидатам (необязательно)

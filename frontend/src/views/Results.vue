@@ -20,10 +20,12 @@
     </div>
 
     <!-- 3-е Состояние -->
-    <div v-else-if="store.assignmentResult && store.assignmentResult.status === 'unassigned'" class="card warning">
+    <div v-else-if="store.assignmentResult.status === 'unassigned'" class="card warning">
       <h2>Тема не назначена</h2>
       <p>{{ store.assignmentResult.message }}</p>
-      <router-link to="/preferences" class="btn">Изменить предпочтения</router-link>
+      <!-- Ссылка на предпочтения уместна, если распределение можно переиграть,
+           но если дедлайн прошел, лучше убрать. Оставим для информативности. -->
+      <router-link to="/preferences" class="btn">Мои предпочтения</router-link>
     </div>
 
     <!-- 4-е состояние -->

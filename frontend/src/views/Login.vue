@@ -87,7 +87,8 @@ const loading = ref(false)
 const backendUnavailable = ref(false)
 
 const demoAvailable = computed(() => {
-  return import.meta.env.VITE_DEMO_MODE === 'true' || backendUnavailable.value
+  // return import.meta.env.VITE_DEMO_MODE === 'true' || backendUnavailable.value
+  return import.meta.env.VITE_DEMO_MODE === 'true'
 })
 
 function validate() {
