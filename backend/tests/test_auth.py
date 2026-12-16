@@ -1,9 +1,12 @@
 """Тесты аутентификации и прав по ролям."""
 
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
+import jwt
 from fastapi import Depends
 
+from app.config import settings
 from app.deps import require_roles
 from app.main import app
 from app.models import User, UserRole
@@ -54,6 +57,33 @@ def test_login_unknown_email(client):
 
 def test_me_requires_token(client):
     assert client.get("/api/auth/me").status_code == 401
+
+
+def test_me_rejects_token_without_exp(client):
+    token = jwt.encode({"sub": "00000000-0000-0000-0000-000000000001"}, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+    response = client.get("/api/auth/me", headers=_auth(token))
+    assert response.status_code == 401
+
+
+def test_me_rejects_token_with_invalid_exp(client):
+    token = jwt.encode(
+        {"sub": "00000000-0000-0000-0000-000000000001", "exp": "not-a-timestamp"},
+        settings.jwt_secret,
+        algorithm=settings.jwt_algorithm,
+    )
+    response = client.get("/api/auth/me", headers=_auth(token))
+    assert response.status_code == 401
+
+
+def test_me_rejects_expired_token(client):
+    expired_at = datetime.now(UTC) - timedelta(minutes=5)
+    token = jwt.encode(
+        {"sub": "00000000-0000-0000-0000-000000000001", "exp": expired_at},
+        settings.jwt_secret,
+        algorithm=settings.jwt_algorithm,
+    )
+    response = client.get("/api/auth/me", headers=_auth(token))
+    assert response.status_code == 401
 
 
 def test_me_returns_current_user(client):

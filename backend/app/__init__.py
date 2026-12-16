@@ -12,11 +12,22 @@ security, deps), затем сервисы. Сервисы сами импорт
 
 from .config import settings
 from .db import Base, SessionLocal, engine, get_db
-from .models import User, UserRole
-from .schemas import LoginRequest, TokenResponse, UserOut
+from .models import PreferenceChange, Round, StudentPreference, Topic, User, UserRole
+from .schemas import (
+    LoginRequest,
+    PreferenceList,
+    PreferenceOut,
+    RoundOut,
+    TokenResponse,
+    TopicAvailableOut,
+    TopicCreate,
+    TopicOut,
+    UserOut,
+)
 from .security import create_access_token, decode_token, hash_password, verify_password
 from .deps import get_current_user, require_roles
 from .services.auth import authenticate
+from .authorization import BusinessAction, _POLICY, _bearer, get_current_user_from_token, require_permission
 
 __all__ = [
     "settings",
@@ -26,9 +37,19 @@ __all__ = [
     "get_db",
     "User",
     "UserRole",
+    "Round",
+    "Topic",
+    "StudentPreference",
+    "PreferenceChange",
     "LoginRequest",
     "TokenResponse",
     "UserOut",
+    "RoundOut",
+    "TopicCreate",
+    "TopicOut",
+    "TopicAvailableOut",
+    "PreferenceList",
+    "PreferenceOut",
     "create_access_token",
     "decode_token",
     "hash_password",
@@ -36,4 +57,9 @@ __all__ = [
     "get_current_user",
     "require_roles",
     "authenticate",
+    "BusinessAction",
+    "_POLICY",
+    "_bearer",
+    "get_current_user_from_token",
+    "require_permission",
 ]
