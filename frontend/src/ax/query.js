@@ -25,10 +25,17 @@ service.interceptors.response.use(
         return response
     },
 
-    (error) =>{
+    async (error) =>{
         const status = error.response?.status
         if (status === 401){
-            console.error('Нет авторизации!')
+            localStorage.removeItem('apiToken')
+            localStorage.removeItem('userRole')
+            localStorage.removeItem('userName')
+            // динамический импорт, чтобы не создавать циклическую зависимость с роутером
+            const { default: router } = await import('../router')
+            if (router.currentRoute.value.name !== 'Login') {
+                router.push({ name: 'Login' })
+            }
         }
         return Promise.reject(error)
     }

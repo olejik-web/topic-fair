@@ -2,11 +2,35 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 
 export const useAppStore = defineStore('app', () => {
-  // ---- РОЛЬ ----
-  //const role = ref(localStorage.getItem('userRole') || 'teacher') // 'teacher' | 'student' | 'admin'
-  const role = ref(localStorage.getItem('userRole') || '')
-  function setRole(r) { role.value = r }
+  // ---- АВТОРИЗАЦИЯ ----
+  const token = ref(localStorage.getItem('apiToken') || '')
+  const role = ref(localStorage.getItem('userRole') || '') // 'student' | 'teacher' | 'admin'
+  const userName = ref(localStorage.getItem('userName') || '')
+  const isAuthenticated = computed(() => Boolean(token.value))
+
   function hasRole(...allowed) { return allowed.includes(role.value) }
+
+  // Сохранить сессию после входа
+  function setSession({ token: newToken, user }) {
+    token.value = newToken
+    role.value = user?.role || ''
+    userName.value = user?.name || ''
+    localStorage.setItem('apiToken', token.value)
+    localStorage.setItem('userRole', role.value)
+    localStorage.setItem('userName', userName.value)
+  }
+
+  // Сбросить сессию при выходе или истечении токена
+  function clearSession() {
+    token.value = ''
+    role.value = ''
+    userName.value = ''
+    localStorage.removeItem('apiToken')
+    localStorage.removeItem('userRole')
+    localStorage.removeItem('userName')
+  }
+
+  function setRole(r) { role.value = r }
 
   // ---- ПРЕПОДАВАТЕЛЬ ----
   // Темы, опубликованные преподавателем
@@ -222,10 +246,15 @@ export const useAppStore = defineStore('app', () => {
   }
 
   return {
-    // role
+    // авторизация
+    token,
     role,
-    setRole,
+    userName,
+    isAuthenticated,
     hasRole,
+    setSession,
+    clearSession,
+    setRole,
     // teacher
     publishedTopics,
     draft,

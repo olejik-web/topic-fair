@@ -64,3 +64,5 @@ desktop.ini
 # --- C++-артефакты (наследие каркаса) ---
 build/
 CMakeUserPresets.json
+
+.wiki/

@@ -7,7 +7,14 @@ import Preferences from '../views/Preferences.vue'
 import Results from '../views/Results.vue'
 
 const routes = [
-  { path: '/', redirect: '/login' },
+  {
+    path: '/',
+    redirect: () => {
+      const store = useAppStore()
+      if (!store.isAuthenticated) return { name: 'Login' }
+      return store.role === 'student' ? { name: 'Preferences' } : { name: 'Dashboard' }
+    },
+  },
   { path: '/login', name: 'Login', component: Login, meta: { public: true } },
   {
     path: '/dashboard',
@@ -34,15 +41,23 @@ const router = createRouter({
   routes
 })
 
-// Проверка ролей
-// router.beforeEach((to) => {
-//   const store = useAppStore()
-//   if (to.meta.public) return true
-//   if (!store.role) return { name: 'Login' }
-//   if (to.meta.roles && !to.meta.roles.includes(store.role)) {
-//     return store.role === 'student' ? { name: 'Preferences' } : { name: 'Dashboard' }
-//   }
-//   return true
-// })
+// Проверка авторизации и ролей
+router.beforeEach((to) => {
+  const store = useAppStore()
+
+  // Публичные страницы: авторизованного уводим на его домашний экран
+  if (to.meta.public) {
+    if (!store.isAuthenticated) return true
+    return store.role === 'student' ? { name: 'Preferences' } : { name: 'Dashboard' }
+  }
+
+  if (!store.isAuthenticated) return { name: 'Login' }
+
+  if (to.meta.roles && !to.meta.roles.includes(store.role)) {
+    return store.role === 'student' ? { name: 'Preferences' } : { name: 'Dashboard' }
+  }
+
+  return true
+})
 
 export default router

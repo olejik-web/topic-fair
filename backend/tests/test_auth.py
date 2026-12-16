@@ -1,0 +1,74 @@
+"""Тесты аутентификации и прав по ролям."""
+
+from typing import Annotated
+
+from fastapi import Depends
+
+from app.deps import require_roles
+from app.main import app
+from app.models import User, UserRole
+
+
+# Тестовый маршрут, доступный только преподавателю: демонстрация прав по ролям.
+@app.get("/api/_test/teacher-only", include_in_schema=False)
+def _teacher_only(user: Annotated[User, Depends(require_roles(UserRole.teacher))]):
+    return {"ok": True}
+
+
+def _login(client, email: str, password: str) -> dict:
+    response = client.post("/api/auth/login", json={"email": email, "password": password})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def _auth(token: str) -> dict:
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_login_student(client):
+    data = _login(client, "student@example.com", "student123")
+    assert data["token"]
+    assert data["user"]["role"] == "student"
+    assert data["user"]["name"]
+
+
+def test_login_teacher(client):
+    data = _login(client, "teacher@example.com", "teacher123")
+    assert data["user"]["role"] == "teacher"
+
+
+def test_login_admin(client):
+    data = _login(client, "admin@example.com", "admin123")
+    assert data["user"]["role"] == "admin"
+
+
+def test_login_wrong_password(client):
+    response = client.post("/api/auth/login", json={"email": "student@example.com", "password": "wrong"})
+    assert response.status_code == 401
+
+
+def test_login_unknown_email(client):
+    response = client.post("/api/auth/login", json={"email": "nobody@example.com", "password": "whatever"})
+    assert response.status_code == 401
+
+
+def test_me_requires_token(client):
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_me_returns_current_user(client):
+    token = _login(client, "teacher@example.com", "teacher123")["token"]
+    response = client.get("/api/auth/me", headers=_auth(token))
+    assert response.status_code == 200
+    assert response.json()["email"] == "teacher@example.com"
+    assert response.json()["role"] == "teacher"
+
+
+def test_role_guard_forbids_student(client):
+    token = _login(client, "student@example.com", "student123")["token"]
+    assert client.get("/api/_test/teacher-only", headers=_auth(token)).status_code == 403
+
+
+def test_role_guard_allows_teacher(client):
+    token = _login(client, "teacher@example.com", "teacher123")["token"]
+    assert client.get("/api/_test/teacher-only", headers=_auth(token)).status_code == 200

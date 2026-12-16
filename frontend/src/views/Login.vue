@@ -1,8 +1,8 @@
 <template>
   <div class="login-page">
     <div class="login-card">
-      <h1>Логин</h1>
-      <p class="muted">Чтобы выбрать предпочтения и управлять темами, выполните вход в систему.</p>
+      <h1>Вход</h1>
+      <p class="muted">Войдите, чтобы управлять темами и выбирать предпочтения.</p>
 
       <form @submit.prevent="onSubmit">
         <label>
@@ -18,7 +18,7 @@
         </label>
 
         <label>
-          Password
+          Пароль
           <input
             v-model="form.password"
             type="password"
@@ -29,18 +29,18 @@
           <span v-if="errors.password" class="error">{{ errors.password }}</span>
         </label>
 
-        <div class="role-row">
-          <span class="muted">Войти как:</span>
+        <div v-if="demoMode" class="role-row">
+          <span class="muted">Демо-роль:</span>
           <label class="radio">
-            <input v-model="form.role" type="radio" value="teacher" :disabled="loading" />
+            <input v-model="form.role" type="radio" value="teacher" />
             Преподаватель
           </label>
           <label class="radio">
-            <input v-model="form.role" type="radio" value="student" :disabled="loading" />
+            <input v-model="form.role" type="radio" value="student" />
             Студент
           </label>
           <label class="radio">
-            <input v-model="form.role" type="radio" value="admin" :disabled="loading" />
+            <input v-model="form.role" type="radio" value="admin" />
             Администратор
           </label>
         </div>
@@ -48,11 +48,11 @@
         <p v-if="serverError" class="error server">{{ serverError }}</p>
 
         <button class="btn primary" type="submit" :disabled="loading">
-          {{ loading ? 'Вход…' : 'Войти' }}
+          {{ loading ? 'Вход…' : demoMode ? 'Демо-вход' : 'Войти' }}
         </button>
 
-        <p v-if="useMock" class="hint">
-          Бэкенд недоступен — используется демо-вход. Любой email + пароль от 6 символов.
+        <p v-if="demoMode" class="hint">
+          Бэкенд недоступен. Демо-вход подставит выбранную роль без проверки пароля.
         </p>
       </form>
     </div>
@@ -62,22 +62,17 @@
 <script setup>
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import service from '../ax/query'
+import { login } from '../ax/auth'
 import { useAppStore } from '../stores/app'
 
 const router = useRouter()
 const store = useAppStore()
 
-const form = reactive({
-  email: '',
-  password: '',
-  role: 'teacher',
-})
-
+const form = reactive({ email: '', password: '', role: 'student' })
 const errors = reactive({ email: '', password: '' })
 const serverError = ref('')
 const loading = ref(false)
-const useMock = ref(false)
+const demoMode = ref(false)
 
 function validate() {
   errors.email = ''
@@ -99,33 +94,26 @@ async function onSubmit() {
   serverError.value = ''
   if (!validate()) return
 
+  // Демо-режим: бэкенд недоступен, входим под выбранной ролью
+  if (demoMode.value) {
+    demoLogin()
+    return
+  }
+
   loading.value = true
   try {
-    const { data } = await service.post('/auth/login', {
-      email: form.email,
-      password: form.password,
-    })
-
+    const data = await login(form.email, form.password)
     if (!data?.token) throw new Error('Сервер не вернул токен')
-
-    localStorage.setItem('apiToken', data.token)
-
-    // сохраняем роль и в стор, и в localStorage
-    const userRole = data.user?.role || form.role
-    store.setRole(userRole)
-    localStorage.setItem('userRole', userRole)
-
-    if (data.user?.name) localStorage.setItem('userName', data.user.name)
-
+    store.setSession({ token: data.token, user: data.user })
     redirectByRole()
   } catch (err) {
     const status = err?.response?.status
-
     if (status === 401) {
       serverError.value = 'Неверный email или пароль'
-    } else if (status === 404 || !err?.response) {
-      useMock.value = true
-      mockLogin()
+    } else if (!err?.response || status >= 500) {
+      // нет ответа (бэкенд не запущен) или 5xx (например, недоступна БД)
+      demoMode.value = true
+      serverError.value = 'Бэкенд или БД недоступны. Доступен демо-вход.'
     } else {
       serverError.value = 'Ошибка сервера. Попробуйте позже.'
       console.error(err)
@@ -135,12 +123,17 @@ async function onSubmit() {
   }
 }
 
-// Запасной демо-вход, если API недоступен
-function mockLogin() {
-  const fakeToken = 'demo.' + btoa(`${form.email}:${Date.now()}`)
-  localStorage.setItem('apiToken', fakeToken)
-  localStorage.setItem('userRole', form.role)
-  store.setRole(form.role)
+// Запасной демо-вход без бэкенда
+function demoLogin() {
+  const names = {
+    student: 'Студент Демо',
+    teacher: 'Преподаватель Демо',
+    admin: 'Администратор Демо',
+  }
+  store.setSession({
+    token: 'demo.' + btoa(`${form.email}:${Date.now()}`),
+    user: { name: names[form.role], role: form.role, email: form.email },
+  })
   redirectByRole()
 }
 </script>
@@ -172,7 +165,7 @@ input[type="password"] {
   border-radius: 8px;
   font: inherit;
 }
-.role-row { display: flex; align-items: center; gap: 14px; font-size: 14px; }
+.role-row { display: flex; align-items: center; gap: 14px; font-size: 14px; flex-wrap: wrap; }
 .radio { flex-direction: row; align-items: center; gap: 6px; }
 .btn {
   padding: 10px 16px;
