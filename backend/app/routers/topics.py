@@ -70,9 +70,12 @@ def get_own_topics(
     _perm: Annotated[User, Depends(lambda u=Depends(get_current_user): require_permission(BusinessAction.READ_OWN_TOPICS, u))],
 ) -> list[Topic]:
     """Чтение собственных тем преподавателя."""
+    current_round = db.scalar(select(Round).where(Round.is_active == True).limit(1))  # noqa: E712
+    if current_round is None:
+        return []
     stmt = (
         select(Topic)
-        .where(Topic.owner_id == user.id)
+        .where(Topic.owner_id == user.id, Topic.round_id == current_round.id)
         .order_by(Topic.created_at)
     )
     return list(db.scalars(stmt).all())

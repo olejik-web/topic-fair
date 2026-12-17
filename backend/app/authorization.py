@@ -40,7 +40,7 @@ class BusinessAction(enum.StrEnum):
 # Единый mapping action -> allowed roles.
 # Если действие отсутствует — доступ запрещён (по умолчанию).
 _POLICY: dict[BusinessAction, frozenset[UserRole]] = {
-    BusinessAction.GET_ROUND: frozenset({UserRole.student, UserRole.teacher}),
+    BusinessAction.GET_ROUND: frozenset({UserRole.student, UserRole.teacher, UserRole.admin}),
     BusinessAction.CREATE_TOPIC: frozenset({UserRole.teacher}),
     BusinessAction.READ_OWN_TOPICS: frozenset({UserRole.teacher}),
     BusinessAction.READ_AVAILABLE_TOPICS: frozenset({UserRole.student}),
@@ -115,6 +115,7 @@ def check_round_deadline(db: Session, current_time: datetime | None = None) -> N
         select(Round)
         .where(Round.is_active == True)  # noqa: E712
         .limit(1)
+        .with_for_update()
     )
     round_obj = db.scalar(stmt)
 
