@@ -1,0 +1,112 @@
+name: Backend CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main", "master" ]
+    paths:
+      - 'backend/**'
+  pull_request:
+    branches: [ "main", "master" ]
+    paths:
+      - 'backend/**'
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: app
+        ports:
+          - 5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          pip install -r backend/requirements.txt
+          pip install -r backend/requirements-ci.txt
+
+      - name: Generate per-run JWT secret
+        id: test-jwt-secret
+        shell: bash
+        run: |
+          secret="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+          echo "::add-mask::$secret"
+          echo "jwt_secret=$secret" >> "$GITHUB_OUTPUT"
+
+      - name: Run migrations
+        run: |
+          cd backend
+          alembic upgrade head
+        env:
+          DATABASE_URL: postgresql+psycopg://app:app@localhost:${{ job.services.postgres.ports[5432] }}
+          JWT_SECRET: ${{ steps.test-jwt-secret.outputs.jwt_secret }}
+
+      - name: Run tests
+        run: |
+          cd backend
+          python -m pytest -q
+        env:
+          DATABASE_URL: postgresql+psycopg://app:app@localhost:${{ job.services.postgres.ports[5432] }}
+          JWT_SECRET: ${{ steps.test-jwt-secret.outputs.jwt_secret }}
+
+  backend-lint:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install CI tools
+        run: pip install -r backend/requirements-ci.txt
+
+      - name: Run ruff check
+        run: |
+          cd backend
+          ruff check .
+
+  backend-sast:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install CI tools
+        run: pip install -r backend/requirements-ci.txt
+
+      - name: Run bandit
+        run: |
+          cd backend
+          bandit -r app migrations
