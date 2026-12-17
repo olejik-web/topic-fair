@@ -16,7 +16,7 @@ from app.models import UserRole
 # === Матрица разрешённых ролей для каждого действия ===
 
 POLICY_MATRIX = {
-    BusinessAction.GET_ROUND: {UserRole.student, UserRole.teacher},
+    BusinessAction.GET_ROUND: {UserRole.student, UserRole.teacher, UserRole.admin},
     BusinessAction.CREATE_TOPIC: {UserRole.teacher},
     BusinessAction.READ_OWN_TOPICS: {UserRole.teacher},
     BusinessAction.READ_AVAILABLE_TOPICS: {UserRole.student},
@@ -98,12 +98,10 @@ class TestAdminNoInheritance:
             f"Admin не должен иметь доступа к {action.value}"
         )
 
-    def test_admin_has_no_business_actions(self):
-        """AT-04: Admin не имеет ни одного бизнес-действия из матрицы RBAC-01."""
-        for action, roles in _POLICY.items():
-            assert UserRole.admin not in roles, (
-                f"Admin не должен иметь доступа к {action.value}"
-            )
+    def test_admin_only_has_get_round_access(self):
+        """По матрице RBAC-01 admin доступен только GET /api/round."""
+        admin_actions = {action for action, roles in _POLICY.items() if UserRole.admin in roles}
+        assert admin_actions == {BusinessAction.GET_ROUND}
 
 
 # --- require_permission: проверка логики без FastAPI ---

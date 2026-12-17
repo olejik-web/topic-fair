@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from .models import UserRole
 
@@ -45,6 +45,8 @@ class RoundOut(BaseModel):
 class TopicCreate(BaseModel):
     """Создание новой темы (только для преподавателя)."""
 
+    model_config = ConfigDict(extra="forbid")
+
     title: str = Field(min_length=1, max_length=500)
     slots: int = Field(gt=0)
     candidate_prefs: list | None = None
@@ -80,6 +82,8 @@ class TopicAvailableOut(BaseModel):
 
 class PreferenceList(BaseModel):
     """Список предпочтений студента: массив topic_id в порядке приоритетов."""
+
+    model_config = ConfigDict(extra="forbid")
 
     preferences: list[uuid.UUID]
 

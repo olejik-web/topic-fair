@@ -6,7 +6,7 @@ from typing import Annotated
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app import (
@@ -68,6 +68,8 @@ def post_my_preferences(
     _perm: Annotated[User, Depends(lambda u=Depends(get_current_user): require_permission(BusinessAction.POST_MYPREFERENCES, u))],
 ) -> PreferenceOut:
     """Запись собственного списка предпочтений (только студент, до дедлайна)."""
+    # Сериализуем одновременные замены списка одного студента.
+    db.scalar(select(User).where(User.id == user.id).with_for_update())
     # Проверка дедлайна
     check_round_deadline(db)
 
@@ -82,20 +84,6 @@ def post_my_preferences(
 
     # Валидация: все topic_id должны существовать и быть в текущем раунде
     topic_ids = payload.preferences
-    if not topic_ids:
-        # Пустой список допустим
-        # Удаляем старые предпочтения если есть
-        stmt_del = (
-            select(StudentPreference)
-            .where(
-                StudentPreference.user_id == user.id,
-                StudentPreference.round_id == round_obj.id,
-            )
-        )
-        db.execute(stmt_del)
-        db.commit()
-        return PreferenceOut(preferences=[])
-
     # Проверяем уникальность (повтор темы — ошибка)
     if len(topic_ids) != len(set(topic_ids)):
         raise HTTPException(
@@ -130,14 +118,12 @@ def post_my_preferences(
     old_snapshot = [str(p.topic_id) for p in old_prefs]
 
     # Удаляем старые предпочтения
-    stmt_del = (
-        select(StudentPreference)
-        .where(
+    db.execute(
+        delete(StudentPreference).where(
             StudentPreference.user_id == user.id,
             StudentPreference.round_id == round_obj.id,
         )
     )
-    db.execute(stmt_del)
 
     # Добавляем новые
     now = datetime.now().astimezone()
@@ -157,9 +143,8 @@ def post_my_preferences(
     new_snapshot = [str(p.topic_id) for p in new_prefs]
     has_change = (old_snapshot != new_snapshot)
 
-    db.commit()
-
-    # Запись в журнал (только при фактическом изменении)
+    # Предпочтения и журнал фиксируются одним commit.
+    # Запись в журнал только при фактическом изменении.
     if has_change:
         change = PreferenceChange(
             user_id=user.id,
@@ -169,7 +154,8 @@ def post_my_preferences(
             changed_at=now,
         )
         db.add(change)
-        db.commit()
+
+    db.commit()
 
     log.info("preferences_updated", user_id=str(user.id), count=len(topic_ids))
 
