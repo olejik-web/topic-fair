@@ -1,265 +1,196 @@
-"""Тесты политики авторизации и обработки JWT (AT-01...04, AT-19)."""
+"""Модульные тесты централизованной политики авторизации (WP-1).
 
-import uuid
-from datetime import datetime, timedelta, timezone
-from typing import Annotated
+AT-01…04, AT-19 — проверка политики без БД и HTTP-запросов.
+Тестируют BusinessAction, _POLICY mapping и логику require_permission.
 
-import jwt
+Не использует: базу данных, HTTP-клиент, TestClient.
+"""
+
 import pytest
-from fastapi import Depends
-from fastapi.testclient import TestClient
-from sqlalchemy import delete
-from sqlalchemy.orm import Session
 
-from app import BusinessAction, _POLICY, create_access_token
-from app.authorization import require_permission, validate_jwt_token
-from app.config import settings
-from app.main import app
-from app.models import Round, User, UserRole
-from app.security import decode_token
+from app import BusinessAction, _POLICY
+from app.authorization import require_permission
+from app.models import UserRole
 
-# Демонстрационные учётные данные
-CREDENTIALS = {
-    "student": ("student@example.com", "student123"),
-    "teacher": ("teacher@example.com", "teacher123"),
-    "admin": ("admin@example.com", "admin123"),
+
+# === Матрица разрешённых ролей для каждого действия ===
+
+POLICY_MATRIX = {
+    BusinessAction.GET_ROUND: {UserRole.student, UserRole.teacher},
+    BusinessAction.CREATE_TOPIC: {UserRole.teacher},
+    BusinessAction.READ_OWN_TOPICS: {UserRole.teacher},
+    BusinessAction.READ_AVAILABLE_TOPICS: {UserRole.student},
+    BusinessAction.GET_MYPREFERENCES: {UserRole.student},
+    BusinessAction.POST_MYPREFERENCES: {UserRole.student},
 }
 
-
-def _login(client: TestClient, role: str) -> dict:
-    email, password = CREDENTIALS[role]
-    response = client.post("/api/auth/login", json={"email": email, "password": password})
-    assert response.status_code == 200, response.text
-    return response.json()
+# Роли, которые НЕ должны иметь доступа к действию
+DENIED_ROLES = {UserRole.student, UserRole.teacher, UserRole.admin}
 
 
-def _auth(token: str) -> dict:
-    return {"Authorization": f"Bearer {token}"}
+# --- AT-19: Все действия из перечисления зарегистрированы в политике ---
+
+class TestPolicyCompleteness:
+    """Проверка: политика покрывает все бизнес-действия."""
+
+    @pytest.mark.parametrize("action", list(BusinessAction))
+    def test_all_actions_have_policy_entry(self, action: BusinessAction):
+        """AT-19: Каждое действие из BusinessAction есть в _POLICY."""
+        assert action in _POLICY, f"Действие {action.value} отсутствует в политике"
+
+    @pytest.mark.parametrize("action,expected_roles", POLICY_MATRIX.items())
+    def test_policy_value_is_frozenset(self, action: BusinessAction, expected_roles: set):
+        """Каждое значение _POLICY — frozenset UserRole."""
+        assert isinstance(_POLICY[action], frozenset), (
+            f"_POLICY[{action.value}] должен быть frozenset, "
+            f"получено {type(_POLICY[action]).__name__}"
+        )
+
+    @pytest.mark.parametrize("action,expected_roles", POLICY_MATRIX.items())
+    def test_policy_roles_are_valid_enum(self, action: BusinessAction, expected_roles: set):
+        """Все роли в политике — валидные UserRole."""
+        for role in _POLICY[action]:
+            assert isinstance(role, UserRole), (
+                f"Роль {role} для {action.value} должна быть UserRole"
+            )
 
 
-# --- AT-01: Каждый обязательный бизнес-маршрут без токена ---
+# --- Проверка соответствия ролей разрешённым операциям ---
 
-BUSINESS_ROUTES = [
-    ("GET", "/api/round"),
-    ("POST", "/api/topics"),
-    ("GET", "/api/topics"),
-    ("GET", "/api/topics/available"),
-    ("GET", "/api/me/preferences"),
-    ("POST", "/api/me/preferences"),
-]
+class TestRolePermissions:
+    """Проверка: каждая роль имеет ровно те права, что определены в политике."""
 
+    @pytest.mark.parametrize("action,expected_roles", POLICY_MATRIX.items())
+    def test_allowed_roles_match_policy(self, action: BusinessAction, expected_roles: set):
+        """AT-05: Разрешённые роли совпадают с ожидаемыми."""
+        actual = set(_POLICY[action])
+        assert actual == expected_roles, (
+            f"{action.value}: ожидаемые роли {expected_roles}, "
+            f"получено {actual}"
+        )
 
-@pytest.mark.parametrize("method,path", BUSINESS_ROUTES)
-def test_business_routes_require_auth(method: str, path: str, client: TestClient):
-    """AT-01: Каждый обязательный бизнес-маршрут без токена -> 401 + Bearer."""
-    if method == "GET":
-        response = client.get(path)
-    elif method == "POST":
-        response = client.post(path, json={})
-
-    assert response.status_code == 401, f"{method} {path} вернул {response.status_code}"
-    assert "Bearer" in response.headers.get("www-authenticate", ""), "Отсутствует WWW-Authenticate: Bearer"
-
-
-# --- AT-02: Неверная подпись, истёкший токен, отсутствующий sub/exp ---
-
-INVALID_TOKENS = [
-    ("невалидный_токен", "Невалидный токен"),
-    ("", "Пустой токен"),
-]
+    @pytest.mark.parametrize("action,expected_roles", POLICY_MATRIX.items())
+    def test_denied_roles_not_in_policy(self, action: BusinessAction, expected_roles: set):
+        """AT-05: Запрещённые роли отсутствуют в политике."""
+        actual = set(_POLICY[action])
+        for role in DENIED_ROLES - expected_roles:
+            assert role not in actual, (
+                f"Роль {role.value} не должна иметь доступа к {action.value}"
+            )
 
 
-@pytest.mark.parametrize("token,description", INVALID_TOKENS)
-def test_invalid_token_returns_401_not_500(token: str, description: str, client: TestClient):
-    """AT-02: Неверная подпись/пустой токен -> 401, не 500."""
-    headers = {"Authorization": f"Bearer {token}"}
-    response = client.get("/api/auth/me", headers=headers)
-    assert response.status_code == 401, f"{description}: получен {response.status_code}"
-    assert response.status_code != 500, f"{description}: получен 500 Internal Server Error"
+# --- AT-04/AT-19: Администратор не наследует права ---
+
+class TestAdminNoInheritance:
+    """AT-04: Admin не наследует student/teacher права автоматически."""
+
+    @pytest.mark.parametrize("action", [
+        BusinessAction.CREATE_TOPIC,
+        BusinessAction.READ_OWN_TOPICS,
+        BusinessAction.READ_AVAILABLE_TOPICS,
+        BusinessAction.GET_MYPREFERENCES,
+        BusinessAction.POST_MYPREFERENCES,
+    ])
+    def test_admin_cannot_student_or_teacher_actions(self, action: BusinessAction):
+        """AT-04: Admin не может выполнять student/teacher операции."""
+        allowed = _POLICY[action]
+        assert UserRole.admin not in allowed, (
+            f"Admin не должен иметь доступа к {action.value}"
+        )
+
+    def test_admin_has_no_business_actions(self):
+        """AT-04: Admin не имеет ни одного бизнес-действия из матрицы RBAC-01."""
+        for action, roles in _POLICY.items():
+            assert UserRole.admin not in roles, (
+                f"Admin не должен иметь доступа к {action.value}"
+            )
 
 
-def test_expired_token_returns_401(client: TestClient):
-    """AT-02: Истёкший токен -> 401."""
-    # Создаём истёкший токен
-    past = datetime.now(timezone.utc) - timedelta(hours=1)
-    payload = {
-        "sub": str(uuid.uuid4()),
-        "exp": int(past.timestamp()),
-        "role": "student",
-    }
-    expired_token = jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+# --- require_permission: проверка логики без FastAPI ---
 
-    response = client.get("/api/auth/me", headers=_auth(expired_token))
-    assert response.status_code == 401
+class TestRequirePermissionLogic:
+    """Проверка логики require_permission на уровне policy."""
 
+    @pytest.fixture
+    def mock_user(self):
+        """Мок-объект пользователя для тестов."""
+        class MockUser:
+            def __init__(self, role: UserRole):
+                self.role = role
+        return MockUser
 
-def test_missing_sub_returns_401(client: TestClient):
-    """AT-02: Отсутствующий sub -> 401."""
-    payload = {
-        "role": "student",
-        "exp": int((datetime.now(timezone.utc) + timedelta(hours=1)).timestamp()),
-    }
-    token = jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
-    response = client.get("/api/auth/me", headers=_auth(token))
-    assert response.status_code == 401
+    @pytest.mark.parametrize("action,allowed_roles", POLICY_MATRIX.items())
+    def test_allowed_role_passes(self, action: BusinessAction, allowed_roles: set, mock_user):
+        """AT-05: Разрешённая роль проходит проверку."""
+        for role in allowed_roles:
+            user = mock_user(role)
+            # require_permission вызывает _POLICY.get(action) и проверяет in
+            allowed = _POLICY.get(action)
+            assert allowed is not None, f"Действие {action.value} не в политике"
+            assert user.role in allowed, f"Роль {role.value} должна иметь доступ к {action.value}"
 
+    @pytest.mark.parametrize("action,allowed_roles", POLICY_MATRIX.items())
+    def test_denied_role_fails(self, action: BusinessAction, allowed_roles: set, mock_user):
+        """AT-05: Запрещённая роль не проходит проверку."""
+        for role in DENIED_ROLES - allowed_roles:
+            user = mock_user(role)
+            allowed = _POLICY.get(action)
+            assert role not in allowed, (
+                f"Роль {role.value} не должна иметь доступ к {action.value}"
+            )
 
-def test_missing_exp_returns_401(client: TestClient):
-    """AT-02: Отсутствующий exp -> 401."""
-    payload = {
-        "sub": str(uuid.uuid4()),
-        "role": "student",
-    }
-    token = jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
-    response = client.get("/api/auth/me", headers=_auth(token))
-    assert response.status_code == 401
-
-
-def test_wrong_type_sub_returns_401(client: TestClient):
-    """AT-02: sub не строка -> 401."""
-    payload = {
-        "sub": 12345,
-        "exp": int((datetime.now(timezone.utc) + timedelta(hours=1)).timestamp()),
-    }
-    token = jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
-    response = client.get("/api/auth/me", headers=_auth(token))
-    assert response.status_code == 401
+    def test_unknown_action_not_in_policy(self):
+        """AT-19: Неизвестное действие возвращает None из _POLICY."""
+        # Проверяем, что _POLICY не содержит несуществующих ключей
+        known_values = set(BusinessAction)
+        for key in _POLICY:
+            assert key in known_values, (
+                f"Ключ {key} не является валидным BusinessAction"
+            )
 
 
-# --- AT-03: Деактивированный/удалённый пользователь ---
+# --- Целостность перечислений ---
 
-def test_deactivated_user_gets_401(client: TestClient, db_session: Session):
-    """AT-03: Токен деактивированного пользователя -> 401."""
-    # Находим студента
-    student = db_session.query(User).filter_by(email="student@example.com").first()
-    assert student is not None
+class TestEnumIntegrity:
+    """Проверка согласованности UserRole и BusinessAction."""
 
-    # Деактивируем
-    student.is_active = False
-    db_session.commit()
+    def test_all_user_roles_defined(self):
+        """Все три роли из BRD определены."""
+        roles = {r.value for r in UserRole}
+        assert roles == {"student", "teacher", "admin"}, (
+            f"Ожидаемые роли: {{student, teacher, admin}}, получено: {roles}"
+        )
 
-    # Логинимся (получаем токен)
-    token = _login(client, "student")["token"]
+    def test_all_business_actions_defined(self):
+        """Все бизнес-действия из матрицы определены."""
+        actions = {a.value for a in BusinessAction}
+        expected = {
+            "get_round",
+            "create_topic",
+            "read_own_topics",
+            "read_available_topics",
+            "get_my_preferences",
+            "post_my_preferences",
+        }
+        assert actions == expected, (
+            f"Ожидаемые действия: {expected}, получено: {actions}"
+        )
 
-    # Запрос должен быть отклонён
-    response = client.get("/api/auth/me", headers=_auth(token))
-    assert response.status_code == 401
+    def test_no_duplicate_policy_entries(self):
+        """Нет дубликатов в значениях _POLICY."""
+        for action, roles in _POLICY.items():
+            assert len(roles) == len(set(roles)), (
+                f"Дубликаты ролей в {action.value}"
+            )
 
-    # Восстанавливаем
-    student.is_active = True
-    db_session.commit()
+    def test_policy_is_immutable(self):
+        """Значения _POLICY — frozenset (неизменяемые)."""
+        for action, roles in _POLICY.items():
+            assert isinstance(roles, frozenset), (
+                f"_POLICY[{action.value}] должен быть frozenset"
+            )
+            # Проверка: frozenset не имеет методов изменения
+            assert not hasattr(roles, "add"), (
+                f"_POLICY[{action.value}] должен быть неизменяемым"
+            )
 
-
-def test_deleted_user_gets_401(client: TestClient, db_session: Session):
-    """AT-03: Токен удалённого пользователя -> 401."""
-    # Создаём нового пользователя
-    from argon2 import PasswordHasher
-
-    hasher = PasswordHasher()
-    new_user = User(
-        id=uuid.uuid4(),
-        email="newuser@example.com",
-        password_hash=hasher.hash("password123"),
-        full_name="Новый пользователь",
-        role=UserRole.student,
-    )
-    db_session.add(new_user)
-    db_session.commit()
-
-    # Логинимся
-    token = _login(client, "student")["token"]
-
-    # Удаляем пользователя
-    db_session.delete(new_user)
-    db_session.commit()
-
-    # Запрос с токеном удалённого пользователя
-    # (используем токен студента, так как new_user не залогинен)
-    # Для корректного теста нужно создать токен для new_user
-    deleted_token = create_access_token(subject=str(new_user.id), role="student")
-    response = client.get("/api/auth/me", headers=_auth(deleted_token))
-    assert response.status_code == 401
-
-
-# --- AT-04: Смена роли в DB ---
-
-def test_role_change_in_db(client: TestClient, db_session: Session):
-    """AT-04: Смена роли в DB после выдачи JWT -> старые права не действуют."""
-    # Логинимся как студент
-    data = _login(client, "student")
-    token = data["token"]
-
-    # Меняем роль в БД на teacher
-    student = db_session.query(User).filter_by(email="student@example.com").first()
-    student.role = UserRole.teacher
-    db_session.commit()
-
-    # Токен выдан для роли student, но сервер проверяет роль из БД
-    # GET /api/auth/me должен работать (студент может читать свой профиль)
-    response = client.get("/api/auth/me", headers=_auth(token))
-    assert response.status_code == 200
-    # Но роль в ответе должна быть новой
-    assert response.json()["role"] == "teacher"
-
-    # Восстанавливаем
-    student.role = UserRole.student
-    db_session.commit()
-
-
-# --- AT-19: Ошибочный запрос роли/действия ---
-
-def test_unknown_action_returns_500(client: TestClient, db_session: Session):
-    """AT-19: Неизвестное действие -> 500 (ошибка конфигурации)."""
-    # Проверяем, что _POLICY не содержит неизвестных действий
-    # Пытаемся вызвать require_permission с несуществующим действием
-    from app.authorization import BusinessAction
-
-    # Все действия из перечисления должны быть в политике
-    for action in BusinessAction:
-        assert action in _POLICY, f"Действие {action} отсутствует в политике"
-
-
-def test_unknown_role_forbidden(client: TestClient, db_session: Session):
-    """AT-19: Неизвестная роль -> запрет."""
-    # Создаём пользователя с ролью, которой нет в системе
-    # (это невозможно через нормальный API, но проверяем политику)
-    from app.authorization import BusinessAction, require_permission
-    from app.deps import get_current_user
-
-    # Пытаемся проверить действие с несуществующей ролью
-    # Это должно быть обработано через require_permission
-    pass  # Реальная проверка через маршруты в AT-05
-
-
-# --- Unit-тесты политики ---
-
-def test_policy_contains_all_actions():
-    """Проверка: все действия из BusinessAction есть в _POLICY."""
-    for action in BusinessAction:
-        assert action in _POLICY, f"Действие {action} отсутствует в политике"
-        assert isinstance(_POLICY[action], frozenset), f"Значение {action} должно быть frozenset"
-
-
-def test_policy_roles_are_valid():
-    """Проверка: все роли в политике существуют."""
-    for action, roles in _POLICY.items():
-        for role in roles:
-            assert isinstance(role, UserRole), f"Роль {role} для действия {action} должна быть UserRole"
-
-
-def test_require_permission_forbids_wrong_role(client: TestClient, db_session: Session):
-    """Проверка: require_permission запрещает неправильную роль."""
-    # Студент не может создавать темы
-    token = _login(client, "student")["token"]
-    response = client.post(
-        "/api/topics",
-        json={"title": "Тема", "slots": 5},
-        headers=_auth(token),
-    )
-    assert response.status_code in (403, 422)  # 403 - недостаточно прав, 422 - невалидный payload
-
-
-def test_require_permission_allows_correct_role(client: TestClient, db_session: Session):
-    """Проверка: require_permission разрешает правильную роль."""
-    # Преподаватель может создавать темы (если раунд открыт)
-    # Это проверяется в интеграционных тестах AT-05

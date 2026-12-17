@@ -2,7 +2,7 @@
 
 import os
 
-os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://app:app@localhost:5432/app")
+os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://app:app@localhost:55432/app")
 os.environ.setdefault("JWT_SECRET", "test-secret-for-testing-at-least-32-chars")
 os.environ.setdefault("CORS_ORIGINS", "http://localhost:5173")
 
@@ -39,3 +39,4 @@ def db_session() -> Session:
         session.close()
         # Очищаем все таблицы после теста
         Base.metadata.drop_all(bind=engine)
+
