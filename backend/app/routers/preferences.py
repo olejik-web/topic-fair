@@ -9,9 +9,20 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import BusinessAction, PreferenceList, PreferenceOut, get_db, require_permission
-from app.authorization import check_round_deadline, get_current_user
-from app.models import Round, StudentPreference, Topic, User
+from app import (
+    BusinessAction,
+    PreferenceChange,
+    PreferenceList,
+    PreferenceOut,
+    Round,
+    StudentPreference,
+    Topic,
+    User,
+    check_round_deadline,
+    get_current_user,
+    get_db,
+    require_permission,
+)
 
 log = structlog.get_logger()
 router = APIRouter(prefix="/api/me/preferences", tags=["preferences"])
@@ -150,8 +161,6 @@ def post_my_preferences(
 
     # Запись в журнал (только при фактическом изменении)
     if has_change:
-        from app.models import PreferenceChange
-
         change = PreferenceChange(
             user_id=user.id,
             round_id=round_obj.id,

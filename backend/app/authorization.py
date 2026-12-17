@@ -17,6 +17,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .db import get_db
 from .deps import _UNAUTHORIZED, get_current_user
 from .models import User, UserRole
 from .security import decode_token

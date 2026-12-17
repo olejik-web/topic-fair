@@ -9,9 +9,19 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import BusinessAction, TopicAvailableOut, TopicCreate, TopicOut, get_db, require_permission
-from app.authorization import check_round_deadline, get_current_user
-from app.models import Round, Topic, User
+from app import (
+    BusinessAction,
+    Round,
+    Topic,
+    TopicAvailableOut,
+    TopicCreate,
+    TopicOut,
+    User,
+    check_round_deadline,
+    get_current_user,
+    get_db,
+    require_permission,
+)
 
 log = structlog.get_logger()
 router = APIRouter(prefix="/api/topics", tags=["topics"])

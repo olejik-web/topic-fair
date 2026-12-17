@@ -27,7 +27,14 @@ from .schemas import (
 from .security import create_access_token, decode_token, hash_password, verify_password
 from .deps import get_current_user, require_roles
 from .services.auth import authenticate
-from .authorization import BusinessAction, _POLICY, _bearer, get_current_user_from_token, require_permission
+from .authorization import (
+    BusinessAction,
+    _POLICY,
+    _bearer,
+    check_round_deadline,
+    get_current_user_from_token,
+    require_permission,
+)
 
 __all__ = [
     "settings",
@@ -60,6 +67,7 @@ __all__ = [
     "BusinessAction",
     "_POLICY",
     "_bearer",
+    "check_round_deadline",
     "get_current_user_from_token",
     "require_permission",
 ]

@@ -38,7 +38,7 @@
 ## Как проверю
 
 `python -c "from app import engine, SessionLocal, settings; import app.main"` — без ошибок.
-`rg "from app\.(db|security|config)|from \.\.(db|security|config|models|schemas)" backend/app` — ноль результатов.
+`rg "from app\.\w+ import|from \.\.\w+ import" backend/app` — ноль результатов.
 `pytest -q` на поднятой БД — все тесты проходят (нужен PostgreSQL и применённые миграции).
 
 ## Оценка размера
