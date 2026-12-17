@@ -17,6 +17,9 @@ Python 3.12+, FastAPI, SQLAlchemy 2, psycopg 3, Alembic, Pydantic 2, JWT + argon
 
 ```bash
 cp .env.example .env
+# Сгенерируйте случайный JWT_SECRET ≥ 32 символов и заполните в .env
+#   PowerShell: -join (1..32 | ForEach-Object { 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.ToCharArray() | Get-Random })
+#   Linux/macOS: openssl rand -base64 32
 docker compose up -d
 curl -fsS http://localhost:8000/health
 ```

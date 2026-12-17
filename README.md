@@ -17,6 +17,10 @@
 
 ```bash
 cp .env.example .env
+# Сгенерируйте случайный JWT_SECRET ≥ 32 символов:
+#   PowerShell: -join (1..32 | ForEach-Object { 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.ToCharArray() | Get-Random })
+#   Linux/macOS: openssl rand -base64 32
+# Заполните JWT_SECRET=... в .env
 docker compose up -d
 curl -fsS http://localhost:8000/health
 ```
