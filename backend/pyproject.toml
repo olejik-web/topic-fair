@@ -4,3 +4,7 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI использует Depends/Query/Path в значениях по умолчанию — это не изменяемые объекты.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Path"]

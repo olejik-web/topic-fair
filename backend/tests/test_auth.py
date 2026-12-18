@@ -66,7 +66,9 @@ def test_invalid_token_returns_401_not_500(client):
 
 
 def test_me_rejects_token_without_exp(client):
-    token = jwt.encode({"sub": "00000000-0000-0000-0000-000000000001"}, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+    token = jwt.encode(
+        {"sub": "00000000-0000-0000-0000-000000000001"}, settings.jwt_secret, algorithm=settings.jwt_algorithm
+    )
     response = client.get("/api/auth/me", headers=_auth(token))
     assert response.status_code == 401
 

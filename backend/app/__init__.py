@@ -10,8 +10,17 @@ security, deps), затем сервисы. Сервисы сами импорт
 так circular import не возникает.
 """
 
+from .authorization import (
+    _POLICY,
+    BusinessAction,
+    _bearer,
+    check_round_deadline,
+    get_current_user_from_token,
+    require_permission,
+)
 from .config import settings
 from .db import Base, SessionLocal, engine, get_db
+from .deps import get_current_user, require_roles
 from .models import PreferenceChange, Round, StudentPreference, Topic, User, UserRole
 from .schemas import (
     LoginRequest,
@@ -25,16 +34,7 @@ from .schemas import (
     UserOut,
 )
 from .security import create_access_token, decode_token, hash_password, verify_password
-from .deps import get_current_user, require_roles
 from .services.auth import authenticate
-from .authorization import (
-    BusinessAction,
-    _POLICY,
-    _bearer,
-    check_round_deadline,
-    get_current_user_from_token,
-    require_permission,
-)
 
 __all__ = [
     "settings",

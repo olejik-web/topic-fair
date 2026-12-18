@@ -1,7 +1,5 @@
 """Роутер управления темами: публикация и чтение."""
 
-import uuid
-from datetime import datetime
 from typing import Annotated
 
 import structlog
@@ -32,14 +30,17 @@ def create_topic(
     payload: TopicCreate,
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
-    _perm: Annotated[User, Depends(lambda u=Depends(get_current_user): require_permission(BusinessAction.CREATE_TOPIC, u))],
+    _perm: Annotated[
+        User,
+        Depends(lambda u=Depends(get_current_user): require_permission(BusinessAction.CREATE_TOPIC, u)),
+    ],
 ) -> Topic:
     """Публикация новой темы (только преподаватель, до дедлайна)."""
     # Проверка дедлайна
     check_round_deadline(db)
 
     # Получаем текущий активный раунд
-    stmt = select(Round).where(Round.is_active == True).limit(1)  # noqa: E712
+    stmt = select(Round).where(Round.is_active).limit(1)
     round_obj = db.scalar(stmt)
     if round_obj is None:
         raise HTTPException(
@@ -67,17 +68,16 @@ def create_topic(
 def get_own_topics(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
-    _perm: Annotated[User, Depends(lambda u=Depends(get_current_user): require_permission(BusinessAction.READ_OWN_TOPICS, u))],
+    _perm: Annotated[
+        User,
+        Depends(lambda u=Depends(get_current_user): require_permission(BusinessAction.READ_OWN_TOPICS, u)),
+    ],
 ) -> list[Topic]:
     """Чтение собственных тем преподавателя."""
-    current_round = db.scalar(select(Round).where(Round.is_active == True).limit(1))  # noqa: E712
+    current_round = db.scalar(select(Round).where(Round.is_active).limit(1))
     if current_round is None:
         return []
-    stmt = (
-        select(Topic)
-        .where(Topic.owner_id == user.id, Topic.round_id == current_round.id)
-        .order_by(Topic.created_at)
-    )
+    stmt = select(Topic).where(Topic.owner_id == user.id, Topic.round_id == current_round.id).order_by(Topic.created_at)
     return list(db.scalars(stmt).all())
 
 
@@ -85,18 +85,17 @@ def get_own_topics(
 def get_available_topics(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
-    _perm: Annotated[User, Depends(lambda u=Depends(get_current_user): require_permission(BusinessAction.READ_AVAILABLE_TOPICS, u))],
+    _perm: Annotated[
+        User,
+        Depends(lambda u=Depends(get_current_user): require_permission(BusinessAction.READ_AVAILABLE_TOPICS, u)),
+    ],
 ) -> list[Topic]:
     """Публичные поля опубликованных тем текущего раунда (для студентов)."""
     # Получаем текущий активный раунд
-    stmt_round = select(Round).where(Round.is_active == True).limit(1)
+    stmt_round = select(Round).where(Round.is_active).limit(1)
     round_obj = db.scalar(stmt_round)
     if round_obj is None:
         return []
 
-    stmt = (
-        select(Topic)
-        .where(Topic.round_id == round_obj.id)
-        .order_by(Topic.created_at)
-    )
+    stmt = select(Topic).where(Topic.round_id == round_obj.id).order_by(Topic.created_at)
     return list(db.scalars(stmt).all())
