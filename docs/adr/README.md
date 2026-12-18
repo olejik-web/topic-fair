@@ -22,7 +22,8 @@
 
 | # | Тема | Особое требование |
 |---|---|---|
-| 0001 | [Основная и резервная ИИ-связки](0001-ai-toolchain.md) | Резервная связка — из другого источника и **проверена боем**, не просто названа |
+| 0001 | [Основная и резервная ИИ-связки](0001-ai-toolchain.md) | Резервная связка — из другого источника и **проверена боем**, не просто названа. В части резерва заменено ADR-0002 |
+| 0002 | [Резервная связка: DeepSeek Harness + API DeepSeek V4-Flash](0002-reserve-deepseek-harness.md) | Проверка боем — по строке прогона в [`docs/tools-trial.md`](../tools-trial.md) |
 
 Основание для ADR-0001 — командный протокол пробы инструментов [`docs/tools-trial.md`](../tools-trial.md).
 Проверка — по [`docs/checklists/backend-teamlead-checklist.md`](../checklists/backend-teamlead-checklist.md:65).
