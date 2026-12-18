@@ -8,8 +8,13 @@ Python 3.12+, FastAPI, SQLAlchemy 2, psycopg 3, Alembic, Pydantic 2, JWT + argon
 - аутентификация по email и паролю, роли из BRD: `student`, `teacher`, `admin`
 - `POST /api/auth/login` — вход, возвращает JWT и профиль пользователя
 - `GET /api/auth/me` — текущий пользователь по токену
+- `GET /api/round` — метаданные текущего раунда (student/teacher/admin)
+- `POST /api/topics`, `GET /api/topics`, `GET /api/topics/available` — публикация и чтение тем
+- `GET /api/me/preferences`, `POST /api/me/preferences` — список предпочтений студента
+- RBAC-политика бизнес-действий (`app/authorization.py`): неизвестные действия/роли запрещены, запись — до дедлайна
 - `GET /health` — проверка живости (структурированные JSON-логи)
-- миграция Alembic `0001_auth` с таблицей `users` и демонстрационными учётными записями
+- миграции Alembic `0001_auth` (таблица `users`, демо-учётки) и `0002_round_topic_preferences`
+  (`rounds`, `topics`, `student_preferences`, `preference_changes`)
 
 ## Запуск через Docker (рекомендуется)
 

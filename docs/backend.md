@@ -3,8 +3,9 @@
 Серверная часть сервиса распределения студентов по темам. Реализована по стеку курса: Python 3.12+, FastAPI,
 SQLAlchemy 2, psycopg 3, Alembic, Pydantic 2, JWT + argon2, structlog. Развёртывание — Docker Compose.
 
-На текущем этапе реализована **аутентификация и роли** (TASK-16). Профильная задача (распределение без блокирующей
-пары) ещё не реализована — см. раздел «Что ещё не сделано».
+На текущем этапе реализованы **аутентификация и роли (TASK-16)**, **RBAC-политика бизнес-действий (RBAC-01)**,
+**доменный слой раунда, тем и предпочтений** (`/api/round`, `/api/topics`, `/api/me/preferences`) и **CI (backend-ci-01)**.
+Профильная задача — построение распределения без блокирующей пары — ещё не реализована (см. раздел «Что ещё не сделано»).
 
 ---
 
@@ -14,19 +15,25 @@ SQLAlchemy 2, psycopg 3, Alembic, Pydantic 2, JWT + argon2, structlog. Разв�
 backend/
   Dockerfile                 образ api (python:3.12-slim, uvicorn)
   requirements.txt           зависимости (включая pytest/httpx для локального запуска)
+  requirements-ci.txt        CI-зависимости (ruff, bandit)
   pyproject.toml             конфигурация ruff (line-length 120, py312)
   alembic.ini                настройки Alembic (script_location = migrations)
   .dockerignore              исключения для сборки образа
   app/
+    __init__.py              публичный API пакета (TASK-17): единая точка импортов
     main.py                  точка входа FastAPI: логи, CORS, health, роутеры, lifespan
     config.py                настройки через pydantic-settings (env / .env)
     db.py                    движок SQLAlchemy, сессии, Base, зависимость get_db
-    models.py                модели данных (User, UserRole)
+    models.py                модели: User, Round, Topic, StudentPreference, PreferenceChange
     schemas.py               Pydantic-схемы запросов/ответов
     security.py              хеширование паролей (argon2), выпуск/проверка JWT
     deps.py                  зависимости: get_current_user, require_roles
+    authorization.py         RBAC-политика: BusinessAction, require_permission, проверка дедлайна
     routers/
-      auth.py                POST /auth/login, GET /auth/me
+      auth.py                POST /api/auth/login, GET /api/auth/me
+      round.py               GET /api/round
+      topics.py              POST /api/topics, GET /api/topics, GET /api/topics/available
+      preferences.py         GET /api/me/preferences, POST /api/me/preferences
     services/
       auth.py                бизнес-логика аутентификации
   scripts/
@@ -34,26 +41,35 @@ backend/
   migrations/
     env.py                   окружение Alembic (URL из настроек приложения)
     versions/0001_auth.py    миграция: таблица users, enum user_role, демо-данные
+    versions/0002_round_topic_preferences.py  миграция: rounds, topics, student_preferences, preference_changes
   tests/
     conftest.py              фикстуры (TestClient, env по умолчанию)
-    test_auth.py             вход, /me, роли
+    test_auth.py             вход, /me, роли, валидация JWT
     test_health.py           health
     test_init_env.py         инициализация окружения на временных файлах
+    test_rbac_policy.py      полнота и корректность RBAC-политики (без БД)
+    test_rbac_business_api.py  интеграционные тесты бизнес-API и RBAC с БД
 ```
+
+CI-конфигурация — в корне репозитория: [`.github/workflows/backend-ci.yml`](../.github/workflows/backend-ci.yml:1).
 
 ## 2. Архитектура и слои
 
 - **Слоистость:** `routers` (транспорт) → `services` (бизнес-логика) → `models`/`db` (данные). Роутер только
   принимает запрос и отдаёт ответ; бизнес-логика — в сервисах.
+- **Публичный API пакета:** [`app/__init__.py`](../backend/app/__init__.py:1) — единая точка импортов для
+  `routers/` и `services/` (TASK-17); порядок импортов подобран так, чтобы не возникало циклических зависимостей.
+- **RBAC вынесен отдельно:** политика бизнес-действий централизована в
+  [`app/authorization.py`](../backend/app/authorization.py:1); роутеры не дублируют проверки ролей.
 - **Контракт с фронтендом:** всё под префиксом `/api` ([`app/main.py`](../backend/app/main.py:54)).
-- **Конфигурация:** только переменные окружения через `pydantic-settings` ([`app/config.py`](../backend/app/config.py:8)).
+- **Конфигурация:** только переменные окружения через `pydantic-settings` ([`app/config.py`](../backend/app/config.py:15)).
 - **Доступ к БД:** сессия на запрос через зависимость `get_db` ([`app/db.py`](../backend/app/db.py:18)).
 
 ## 3. Конфигурация (переменные окружения)
 
 | Переменная | Назначение | Значение по умолчанию |
 |---|---|---|
-| `DATABASE_URL` | строка подключения к PostgreSQL | `postgresql+psycopg://app:app@localhost:5432/app` |
+| `DATABASE_URL` | строка подключения к PostgreSQL | нет — обязательная; задаётся в `.env` (образец — [`.env.example`](../.env.example:8)) |
 | `JWT_SECRET` | секрет подписи JWT, не короче 32 символов | нет — обязательная; генерируется `init_env.py` |
 | `JWT_ALGORITHM` | алгоритм подписи | `HS256` |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | срок жизни токена | `720` |
@@ -62,7 +78,7 @@ backend/
 Образец — [`.env.example`](../.env.example:1). Файл `.env` не должен попадать в репозиторий.
 
 Настройки читаются в порядке приоритета: переменные окружения процесса → `.env` текущего каталога →
-корневой `.env` репозитория ([`app/config.py`](../backend/app/config.py:1)). Корневой `.env` читает и Docker Compose.
+корневой `.env` репозитория ([`app/config.py`](../backend/app/config.py:12)). Корневой `.env` читает и Docker Compose.
 
 ### Инициализация окружения
 
@@ -113,8 +129,8 @@ uvicorn app.main:app --reload
 
 ## 5. Модель данных
 
-**Таблица `users`** ([`app/models.py`](../backend/app/models.py:23), миграция
-[`0001_auth.py`](../backend/migrations/versions/0001_auth.py:49)):
+**Таблица `users`** ([`app/models.py`](../backend/app/models.py:24), миграция
+[`0001_auth.py`](../backend/migrations/versions/0001_auth.py:1)):
 
 | Колонка | Тип | Примечание |
 |---|---|---|
@@ -128,6 +144,52 @@ uvicorn app.main:app --reload
 
 **Enum `user_role`** — три роли из BRD: студент, преподаватель, администратор раунда.
 
+Доменные таблицы (миграция [`0002_round_topic_preferences.py`](../backend/migrations/versions/0002_round_topic_preferences.py:24)):
+
+**Таблица `rounds`** ([`app/models.py`](../backend/app/models.py:40)) — текущий раунд:
+
+| Колонка | Тип | Примечание |
+|---|---|---|
+| `id` | `uuid` | PK |
+| `deadline` | `timestamptz` | дедлайн раунда |
+| `status` | `varchar(20)` | по умолчанию `open` |
+| `is_active` | `boolean` | по умолчанию `true` (индекс `ix_rounds_active`) |
+| `created_at` | `timestamptz` | `server_default now()` |
+
+**Таблица `topics`** ([`app/models.py`](../backend/app/models.py:60)) — тема курсовой/электива:
+
+| Колонка | Тип | Примечание |
+|---|---|---|
+| `id` | `uuid` | PK |
+| `title` | `varchar(500)` | |
+| `slots` | `integer` | `> 0` (constraint `ck_topics_slots_positive`) |
+| `owner_id` | `uuid` → `users.id` | индекс `ix_topics_owner` |
+| `round_id` | `uuid` → `rounds.id` | индекс `ix_topics_round` |
+| `candidate_prefs` | `jsonb` | необязательное поле владельца |
+| `created_at` | `timestamptz` | `server_default now()` |
+
+**Таблица `student_preferences`** ([`app/models.py`](../backend/app/models.py:90)) — ранжированный список студента:
+
+| Колонка | Тип | Примечание |
+|---|---|---|
+| `id` | `uuid` | PK |
+| `user_id` | `uuid` → `users.id` | индекс `ix_student_prefs_user` |
+| `round_id` | `uuid` → `rounds.id` | |
+| `topic_id` | `uuid` → `topics.id` | |
+| `rank` | `integer` | `> 0`; уникальность `(user, round, rank)` и `(user, round, topic)` |
+| `updated_at` | `timestamptz` | |
+
+**Таблица `preference_changes`** ([`app/models.py`](../backend/app/models.py:120)) — журнал изменений:
+
+| Колонка | Тип | Примечание |
+|---|---|---|
+| `id` | `uuid` | PK |
+| `user_id` | `uuid` → `users.id` | индекс `ix_pref_changes_user` |
+| `round_id` | `uuid` → `rounds.id` | |
+| `old_snapshot` | `jsonb` | список тем до изменения |
+| `new_snapshot` | `jsonb` | список тем после изменения |
+| `changed_at` | `timestamptz` | |
+
 **Демонстрационные учётные записи** (синтетические данные, ОГР-6) вставляются миграцией `0001`:
 
 | Роль | Email | Пароль |
@@ -140,6 +202,8 @@ uvicorn app.main:app --reload
 
 - Схема меняется **только** миграцией; применённая миграция не правится — изменения только новой миграцией.
 - URL берётся из настроек приложения ([`migrations/env.py`](../backend/migrations/env.py:17)).
+- `0001_auth` — таблица `users`, enum `user_role`, демо-данные.
+- `0002_round_topic_preferences` — `rounds`, `topics`, `student_preferences`, `preference_changes`.
 - Накат на пустой базе: `alembic upgrade head`. Откат: `alembic downgrade base`.
 
 ## 7. API
@@ -148,7 +212,16 @@ uvicorn app.main:app --reload
 |---|---|---|---|
 | `POST` | `/api/auth/login` | публичный | вход по email/паролю, возвращает JWT и профиль |
 | `GET` | `/api/auth/me` | любой авторизованный | профиль текущего пользователя по токену |
+| `GET` | `/api/round` | student / teacher / admin | метаданные текущего раунда |
+| `POST` | `/api/topics` | teacher | публикация темы (до дедлайна) |
+| `GET` | `/api/topics` | teacher | собственные темы текущего раунда |
+| `GET` | `/api/topics/available` | student | опубликованные темы текущего раунда |
+| `GET` | `/api/me/preferences` | student | собственный список предпочтений |
+| `POST` | `/api/me/preferences` | student | замена списка предпочтений (до дедлайна) |
 | `GET` | `/health` | публичный | проверка живости, статус БД в поле `db` |
+
+Роуты: [`auth.py`](../backend/app/routers/auth.py:28), [`round.py`](../backend/app/routers/round.py:25),
+[`topics.py`](../backend/app/routers/topics.py:30), [`preferences.py`](../backend/app/routers/preferences.py:31).
 
 **Пример: вход**
 
@@ -169,22 +242,64 @@ Content-Type: application/json
 }
 ```
 
-При неверных данных — `401` без раскрытия причины. Схемы — [`app/schemas.py`](../backend/app/schemas.py:10).
+При неверных данных — `401` без раскрытия причины. Схемы — [`app/schemas.py`](../backend/app/schemas.py:11).
+
+**Пример: публикация темы (преподаватель)**
+
+```http
+POST /api/topics
+Authorization: Bearer <jwt>
+Content-Type: application/json
+
+{"title": "Анализ данных", "slots": 2}
+```
+
+**Пример: замена списка предпочтений (студент)**
+
+```http
+POST /api/me/preferences
+Authorization: Bearer <jwt>
+Content-Type: application/json
+
+{"preferences": ["<topic-uuid-1>", "<topic-uuid-2>"]}
+```
+
+Список — массив `topic_id` в порядке приоритетов. Повтор темы, отсутствующая тема или тема другого раунда →
+`422`; после дедлайна или при закрытом раунде → `409`.
 
 ## 8. Аутентификация и доступ
 
 - **Пароли:** argon2 ([`app/security.py`](../backend/app/security.py:14)).
 - **Токен:** JWT (HS256) с полями `sub`, `role`, `iat`, `exp`; срок — 720 минут ([`app/security.py`](../backend/app/security.py:25)).
 - **Текущий пользователь:** `get_current_user` — 401 без/при неверном токене ([`app/deps.py`](../backend/app/deps.py:24)).
-- **Проверка ролей:** фабрика `require_roles(...)` — 403 для чужой роли ([`app/deps.py`](../backend/app/deps.py:42)).
+- **Проверка ролей (общая):** фабрика `require_roles(...)` — 403 для чужой роли ([`app/deps.py`](../backend/app/deps.py:42)).
+- **RBAC бизнес-действий:** единая политика `BusinessAction → роли` ([`app/authorization.py`](../backend/app/authorization.py:42));
+  зависимость `require_permission(action)` ([`app/authorization.py`](../backend/app/authorization.py:52)) возвращает
+  `403` для чужой роли и `500` для неизвестного действия (ошибка конфигурации). Неизвестная роль/действие по
+  умолчанию запрещены.
+
+| Действие (`BusinessAction`) | Разрешённые роли |
+|---|---|
+| `get_round` | student, teacher, admin |
+| `create_topic` | teacher |
+| `read_own_topics` | teacher |
+| `read_available_topics` | student |
+| `get_my_preferences` | student |
+| `post_my_preferences` | student |
+
+- **Проверка дедлайна:** `check_round_deadline` ([`app/authorization.py`](../backend/app/authorization.py:102))
+  блокирует запись после дедлайна или при закрытом раунде (`409`); раунд читается с `FOR UPDATE`.
+- **Валидация JWT:** `validate_jwt_token` ([`app/authorization.py`](../backend/app/authorization.py:75)) требует
+  `sub` (строка) и `exp`, иначе `401` — не `500`.
 - **Фронтенд:** хранит токен в `localStorage`, шлёт `Bearer`, закрывает маршруты по ролям.
 
 ## 9. Наблюдаемость
 
-- **Логи:** structlog в JSON ([`app/main.py`](../backend/app/main.py:16)); события `app_startup`, `health_check`,
-  `login_success`, `login_failed`. Секреты и пароли не логируются.
+- **Логи:** structlog в JSON ([`app/main.py`](../backend/app/main.py:16)); события `app_startup`, `app_shutdown`,
+  `health_check`, `login_success`, `login_failed`, `topic_created`, `preferences_updated`, `rbac_forbidden`,
+  `rbac_unknown_action`. Секреты и пароли не логируются.
 - **Health:** `GET /health` отвечает `200` даже без БД; статус БД — в поле `db` (`ok` / `down`)
-  ([`app/main.py`](../backend/app/main.py:57)).
+  ([`app/main.py`](../backend/app/main.py:60)).
 
 ## 10. Тесты
 
@@ -195,30 +310,52 @@ pytest -q
 
 - [`tests/test_health.py`](../backend/tests/test_health.py:1) — health отвечает `200`, есть поле `db`.
 - [`tests/test_auth.py`](../backend/tests/test_auth.py:1) — вход под тремя ролями, неверный пароль/email → 401,
-  `/me` без токена → 401, ролевой гард: студент → 403, преподаватель → 200.
-- Фикстура `client` (session-scoped `TestClient`), env по умолчанию совпадает с `docker-compose`
+  `/me` без токена → 401, ролевой гард: студент → 403, преподаватель → 200, проверка обязательных claims JWT
+  (`exp`, `sub`) и некорректных типов.
+- [`tests/test_rbac_policy.py`](../backend/tests/test_rbac_policy.py:1) — полнота и корректность RBAC-политики
+  (без БД): покрытие всех действий, права ролей, отсутствие автоматического наследования у `admin`.
+- [`tests/test_rbac_business_api.py`](../backend/tests/test_rbac_business_api.py:1) — интеграционные тесты
+  бизнес-API с БД: скоуп тем по владельцу и раунду, приватность предпочтений, откат после дедлайна, атомарность
+  записи предпочтений и журнала, конкурентные замены.
+- [`tests/test_init_env.py`](../backend/tests/test_init_env.py:1) — инициализация окружения на временных файлах.
+- Фикстуры `client` (session-scoped `TestClient`) и `db_session`; env по умолчанию совпадает с `docker-compose`
   ([`tests/conftest.py`](../backend/tests/conftest.py:1)).
 
-> Тесты работают с реальной БД из `DATABASE_URL`, поэтому перед прогоном примените миграции.
+> Тесты работают с реальной БД из `DATABASE_URL` (в `conftest.py` по умолчанию `localhost:55432`), поэтому перед
+> прогоном примените миграции.
 
-## 11. Docker и сервисы
+## 11. CI (непрерывная интеграция)
+
+Workflow [`backend-ci.yml`](../.github/workflows/backend-ci.yml:1) запускается на `push`/`pull_request` в `main`
+(только при изменениях в `backend/**`) и вручную (`workflow_dispatch`). Три job:
+
+| Job | Что делает |
+|---|---|
+| `backend-tests` | поднимает сервис `postgres:16`, генерирует одноразовый `JWT_SECRET` (маскируется в логах), применяет миграции и запускает `pytest` |
+| `backend-lint` | `ruff check .` |
+| `backend-sast` | `bandit -r app migrations` (SAST) |
+
+CI-инструменты — в [`requirements-ci.txt`](../backend/requirements-ci.txt:1) (`ruff`, `bandit`); production-зависимости
+не трогаются.
+
+## 12. Docker и сервисы
 
 - Образ: [`backend/Dockerfile`](../backend/Dockerfile:1) — `python:3.12-slim`, установка `requirements.txt`, uvicorn.
 - `docker-compose.yml`: сервисы `db` (postgres:16, healthcheck, том `pgdata`, порт не публикуется) и `api`
   (сборка из `./backend`, `depends_on: service_healthy`, миграции при старте, порт `8000`).
 - CORS настраивается через `CORS_ORIGINS`.
 
-## 12. Что ещё не сделано
+## 13. Что ещё не сделано
 
 | Область | Состояние |
 |---|---|
-| Профильная задача: распределение без блокирующей пары | Не реализована (нет доменных моделей тем/предпочтений и сервиса распределения) |
-| Бизнес-логика тем и списков предпочтений | Не реализована (BR-01..BR-05) |
+| Профильная задача: распределение без блокирующей пары | Не реализована (нет сервиса и алгоритма распределения; доменные модели тем/предпочтений и API уже есть) |
 | Сервисы `web` и `proxy` (Caddy/HTTPS) в compose | Отсутствуют (по курсу должно быть четыре сервиса) |
-| Backend CI (`ruff`, `bandit`, `pytest`) | Отсутствует |
 | Публичный деплой | Не выполнен |
-| `AGENTS.md` | Отсутствует |
 | Бэкапы/проверка резервной ИИ-связки | Не выполнены |
+
+> Ранее перечисленные здесь пункты уже закрыты: бизнес-логика тем и списков предпочтений (роутеры
+> `topics`/`preferences`/`round`, RBAC-политика), backend CI (`.github/workflows/backend-ci.yml`) и `AGENTS.md`.
 
 **Связанные документы:** [`docs/architecture-decisions.md`](architecture-decisions.md:1),
 [`docs/BRD.md`](BRD.md:1), [`docs/checklists/backend-teamlead-checklist.md`](checklists/backend-teamlead-checklist.md:1).
