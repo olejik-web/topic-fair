@@ -145,8 +145,23 @@ Vite проксирует `/api` на `http://localhost:8000`.
 
 ## Тестирование
 
+### Тестовая база данных уже есть — не создавай новую
+
+Для тестов используется **уже запущенный** контейнер PostgreSQL 16 `topic-fair-test-db` на `127.0.0.1:55432`
+(база, пользователь и пароль — `app`). `backend/tests/conftest.py` подключается к нему по умолчанию.
+
+- **Не поднимай отдельный контейнер** и не меняй порт, а сначала проверь, что база работает:
+  `docker ps --filter name=topic-fair-test-db`. Если контейнер остановлен — `docker start topic-fair-test-db`.
+- **Тесты удаляют и создают таблицы** (`drop_all`/`create_all`). Запускай их только на `topic-fair-test-db`
+  (порт 55432), **никогда** — на базе из `docker compose` (`db:5432`) или на любой другой базе с данными.
+- Создавать новый контейнер можно только на машине, где `topic-fair-test-db` нет вовсе, и с тем же именем и
+  портом: `docker run -d --name topic-fair-test-db -e POSTGRES_USER=app -e POSTGRES_PASSWORD=app -e POSTGRES_DB=app -p 127.0.0.1:55432:5432 postgres:16`.
+
 ```bash
 cd backend
+export DATABASE_URL=postgresql+psycopg://app:app@127.0.0.1:55432/app
+export JWT_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"  # временный, только для тестов
+alembic upgrade head
 python -m pytest tests/ -v
 ```
 
