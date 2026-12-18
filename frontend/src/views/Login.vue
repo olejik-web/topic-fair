@@ -1,8 +1,8 @@
 <template>
   <div class="login-page">
     <div class="login-card">
-      <h1>Вход</h1>
-      <p class="muted">Войдите, чтобы управлять темами и выбирать предпочтения.</p>
+      <h1>Логин</h1>
+      <p class="muted">Чтобы выбрать предпочтения и управлять темами, выполните вход в систему.</p>
 
       <form @submit.prevent="onSubmit">
         <label>
@@ -18,7 +18,7 @@
         </label>
 
         <label>
-          Пароль
+          Password
           <input
             v-model="form.password"
             type="password"
@@ -29,18 +29,18 @@
           <span v-if="errors.password" class="error">{{ errors.password }}</span>
         </label>
 
-        <div v-if="demoMode" class="role-row">
-          <span class="muted">Демо-роль:</span>
+        <div class="role-row">
+          <span class="muted">Войти как:</span>
           <label class="radio">
-            <input v-model="form.role" type="radio" value="teacher" />
+            <input v-model="form.role" type="radio" value="teacher" :disabled="loading" />
             Преподаватель
           </label>
           <label class="radio">
-            <input v-model="form.role" type="radio" value="student" />
+            <input v-model="form.role" type="radio" value="student" :disabled="loading" />
             Студент
           </label>
           <label class="radio">
-            <input v-model="form.role" type="radio" value="admin" />
+            <input v-model="form.role" type="radio" value="admin" :disabled="loading" />
             Администратор
           </label>
         </div>
@@ -48,31 +48,48 @@
         <p v-if="serverError" class="error server">{{ serverError }}</p>
 
         <button class="btn primary" type="submit" :disabled="loading">
-          {{ loading ? 'Вход…' : demoMode ? 'Демо-вход' : 'Войти' }}
+          {{ loading ? 'Вход…' : 'Войти' }}
         </button>
 
-        <p v-if="demoMode" class="hint">
-          Бэкенд недоступен. Демо-вход подставит выбранную роль без проверки пароля.
-        </p>
+        <!-- Демо-вход: только если явно включён флаг ИЛИ бэкенд вернул 404 -->
+        <div v-if="demoAvailable" class="demo-block">
+          <p class="hint">
+            Бэкенд недоступен. Можно войти в демо-режиме (любой email + пароль от 6 символов).
+          </p>
+          <button type="button" class="btn demo" @click="doDemoLogin" :disabled="loading">
+            Войти в демо-режиме
+          </button>
+        </div>
       </form>
     </div>
   </div>
 </template>
 
 <script setup>
-import { reactive, ref } from 'vue'
+import { reactive, ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { login } from '../ax/auth'
+import service from '../ax/query'
 import { useAppStore } from '../stores/app'
 
 const router = useRouter()
 const store = useAppStore()
 
-const form = reactive({ email: '', password: '', role: 'student' })
+const form = reactive({
+  email: '',
+  password: '',
+  role: 'teacher',
+})
+
 const errors = reactive({ email: '', password: '' })
 const serverError = ref('')
 const loading = ref(false)
-const demoMode = ref(false)
+// Флаг "бэкенд недоступен" (404 или сеть), но НЕ выполняем вход автоматически
+const backendUnavailable = ref(false)
+
+const demoAvailable = computed(() => {
+  // return import.meta.env.VITE_DEMO_MODE === 'true' || backendUnavailable.value
+  return import.meta.env.VITE_DEMO_MODE === 'true'
+})
 
 function validate() {
   errors.email = ''
@@ -92,28 +109,37 @@ function redirectByRole() {
 
 async function onSubmit() {
   serverError.value = ''
+  backendUnavailable.value = false
   if (!validate()) return
-
-  // Демо-режим: бэкенд недоступен, входим под выбранной ролью
-  if (demoMode.value) {
-    demoLogin()
-    return
-  }
 
   loading.value = true
   try {
-    const data = await login(form.email, form.password)
+    const { data } = await service.post('/auth/login', {
+      email: form.email,
+      password: form.password,
+    })
+
     if (!data?.token) throw new Error('Сервер не вернул токен')
-    store.setSession({ token: data.token, user: data.user })
+
+    localStorage.setItem('apiToken', data.token)
+
+    // сохраняем роль и в стор, и в localStorage
+    const userRole = data.user?.role || form.role
+    store.setRole(userRole)
+    localStorage.setItem('userRole', userRole)
+
+    if (data.user?.name) localStorage.setItem('userName', data.user.name)
+
     redirectByRole()
   } catch (err) {
     const status = err?.response?.status
+
     if (status === 401) {
       serverError.value = 'Неверный email или пароль'
-    } else if (!err?.response || status >= 500) {
-      // нет ответа (бэкенд не запущен) или 5xx (например, недоступна БД)
-      demoMode.value = true
-      serverError.value = 'Бэкенд или БД недоступны. Доступен демо-вход.'
+    } else if (status === 404 || !err?.response) {
+      // Бэкенд недоступен — показываем кнопку демо-входа, но НЕ логиним автоматически
+      backendUnavailable.value = true
+      serverError.value = 'Бэкенд недоступен. Можно войти в демо-режиме.'
     } else {
       serverError.value = 'Ошибка сервера. Попробуйте позже.'
       console.error(err)
@@ -123,17 +149,12 @@ async function onSubmit() {
   }
 }
 
-// Запасной демо-вход без бэкенда
-function demoLogin() {
-  const names = {
-    student: 'Студент Демо',
-    teacher: 'Преподаватель Демо',
-    admin: 'Администратор Демо',
-  }
-  store.setSession({
-    token: 'demo.' + btoa(`${form.email}:${Date.now()}`),
-    user: { name: names[form.role], role: form.role, email: form.email },
-  })
+// Демо-вход — только по явному клику
+function doDemoLogin() {
+  const fakeToken = 'demo.' + btoa(`${form.email || 'demo@example.com'}:${Date.now()}`)
+  localStorage.setItem('apiToken', fakeToken)
+  localStorage.setItem('userRole', form.role)
+  store.setRole(form.role)
   redirectByRole()
 }
 </script>
@@ -165,7 +186,7 @@ input[type="password"] {
   border-radius: 8px;
   font: inherit;
 }
-.role-row { display: flex; align-items: center; gap: 14px; font-size: 14px; flex-wrap: wrap; }
+.role-row { display: flex; align-items: center; gap: 14px; font-size: 14px; }
 .radio { flex-direction: row; align-items: center; gap: 6px; }
 .btn {
   padding: 10px 16px;

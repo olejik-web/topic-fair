@@ -1,27 +1,31 @@
 <template>
   <div class="page">
     <h1>Ваш результат</h1>
+    <!-- Проверка загрузки -->
+    <div v-if="store.resultLoading">Загрузка результата...</div>
+    <div v-else-if="store.resultError" class="card warning">{{ store.resultError }}</div>
 
     <!--У нас будет 4 состояния: студент не выбрал предпочтения; предпочтения есть, но распределение не запущено; -->
     <!--//распределение выполнено, но тема не досталась; тема назначена. -->
 
     <!-- 1-е Состояние -->
-    <div v-if="store.preferences.length === 0" class="card empty-state">
+    <div v-else-if="store.preferences.length === 0" class="card empty-state">
       <p class="muted">Вы пока не выбрали ни одной темы.</p>
       <router-link to="/preferences" class="btn primary">Перейти к выбору тем</router-link>
     </div>
 
-    <!-- 2-е Состояние -->
+    <!-- 2-е Состояние: Ожидание -->
     <div v-else-if="!store.distributionRun" class="card">
-      <p>Ваши предпочтения сохранены. Нажмите кнопку ниже, чтобы запустить распределение.</p>
-      <button class="btn primary" @click="store.runDistribution()">Провести распределение</button>
+      <p>Распределение еще не проведено администратором. Пожалуйста, ожидайте.</p>
     </div>
 
     <!-- 3-е Состояние -->
-    <div v-else-if="store.assignmentResult && store.assignmentResult.status === 'unassigned'" class="card warning">
+    <div v-else-if="store.assignmentResult.status === 'unassigned'" class="card warning">
       <h2>Тема не назначена</h2>
       <p>{{ store.assignmentResult.message }}</p>
-      <router-link to="/preferences" class="btn">Изменить предпочтения</router-link>
+      <!-- Ссылка на предпочтения уместна, если распределение можно переиграть,
+           но если дедлайн прошел, лучше убрать. Оставим для информативности. -->
+      <router-link to="/preferences" class="btn">Мои предпочтения</router-link>
     </div>
 
     <!-- 4-е состояние -->
@@ -67,8 +71,13 @@
 </template>
 
 <script setup>
+import {onMounted} from 'vue'
 import { useAppStore } from '../stores/app'
 const store = useAppStore()
+
+onMounted(() => {
+  store.fetchResult() // Пытаемся получить результат с сервера
+})
 </script>
 
 <style scoped>
@@ -81,6 +90,7 @@ const store = useAppStore()
 .btn { display: inline-block; padding: 10px 16px; border-radius: 8px; text-decoration: none; cursor: pointer; border: 1px solid #d1d5db; background: #fff; font: inherit;}
 .btn.primary { background: #3b4cca; color: #fff; border-color: #3b4cca;}
 .empty-state {text-align: center; padding: 40px;}
+.error { padding: 16px; background: #fee2e2; color: #991b1b; border-radius: 8px; }
 .warning {background: #fff3cd; border-color: #ffeeba;}
 .warning h2 {color: #856404; margin-top: 0;}
 .actions {margin-top: 20px;}

@@ -1,7 +1,7 @@
 import axios from 'axios'
 
 const service = axios.create({
-    baseURL: '/api',
+    baseURL: import.meta.env.VITE_API_URL || '/api',
     timeout: 5000
 })
 
@@ -25,17 +25,10 @@ service.interceptors.response.use(
         return response
     },
 
-    async (error) =>{
+    (error) =>{
         const status = error.response?.status
         if (status === 401){
-            localStorage.removeItem('apiToken')
-            localStorage.removeItem('userRole')
-            localStorage.removeItem('userName')
-            // динамический импорт, чтобы не создавать циклическую зависимость с роутером
-            const { default: router } = await import('../router')
-            if (router.currentRoute.value.name !== 'Login') {
-                router.push({ name: 'Login' })
-            }
+            console.error('Нет авторизации!')
         }
         return Promise.reject(error)
     }
