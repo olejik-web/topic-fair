@@ -1,0 +1,73 @@
+"""Публичный API пакета приложения «Ярмарка тем» (FastAPI).
+
+Внешние модули (`routers/`, `services/`) берут зависимости из одного места:
+
+    from app import engine, SessionLocal, settings, get_current_user
+
+Порядок импортов важен: сначала «листовые» модули (config, db, models, schemas,
+security, deps), затем сервисы. Сервисы сами импортируют `from app import ...`,
+поэтому к моменту их импорта нужные имена уже должны быть определены здесь —
+так circular import не возникает.
+"""
+
+from .config import settings
+from .db import Base, SessionLocal, engine, get_db
+from .models import PreferenceChange, Round, StudentPreference, Topic, User, UserRole
+from .schemas import (
+    LoginRequest,
+    PreferenceList,
+    PreferenceOut,
+    RoundOut,
+    TokenResponse,
+    TopicAvailableOut,
+    TopicCreate,
+    TopicOut,
+    UserOut,
+)
+from .security import create_access_token, decode_token, hash_password, verify_password
+from .deps import get_current_user, require_roles
+from .services.auth import authenticate
+from .authorization import (
+    BusinessAction,
+    _POLICY,
+    _bearer,
+    check_round_deadline,
+    get_current_user_from_token,
+    require_permission,
+)
+
+__all__ = [
+    "settings",
+    "engine",
+    "SessionLocal",
+    "Base",
+    "get_db",
+    "User",
+    "UserRole",
+    "Round",
+    "Topic",
+    "StudentPreference",
+    "PreferenceChange",
+    "LoginRequest",
+    "TokenResponse",
+    "UserOut",
+    "RoundOut",
+    "TopicCreate",
+    "TopicOut",
+    "TopicAvailableOut",
+    "PreferenceList",
+    "PreferenceOut",
+    "create_access_token",
+    "decode_token",
+    "hash_password",
+    "verify_password",
+    "get_current_user",
+    "require_roles",
+    "authenticate",
+    "BusinessAction",
+    "_POLICY",
+    "_bearer",
+    "check_round_deadline",
+    "get_current_user_from_token",
+    "require_permission",
+]

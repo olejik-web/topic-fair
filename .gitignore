@@ -1,4 +1,74 @@
-.wiki/
+# =========================================================
+#  .gitignore — «Ярмарка тем»
+#  Монорепозиторий: backend (Python/FastAPI) + frontend (Vue/Vite)
+# =========================================================
+
+# --- Секреты и переменные окружения ---
+# Храним только образец; реальные значения не коммитим.
+.env
+.env.*
+!.env.example
+
+# --- Python (backend) ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+.venv/
+venv/
+env/
+.python-version
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+*.db
+*.sqlite3
+
+# --- Node / фронтенд (frontend) ---
+node_modules/
+dist/
+dist-ssr/
+.vite/
+*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.eslintcache
+
+# --- Логи и временные файлы ---
+*.log
+tmp/
+.tmp/
+*.tmp
+*.swp
+*.swo
+*~
+
+# --- Редакторы и IDE ---
 .vscode/
+.idea/
+*.iml
+
+# --- Операционные системы ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- C++-артефакты (наследие каркаса) ---
 build/
 CMakeUserPresets.json
+
+.wiki/
+
+# GigaCode
+.gigacode_vsc/
+# --- Отчёты прогонов и рабочие заметки ---
+pytest-report.txt
+Объем работы.txt

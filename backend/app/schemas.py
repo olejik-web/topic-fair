@@ -1,0 +1,94 @@
+"""Pydantic 2-схемы запросов и ответов."""
+
+import uuid
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+from .models import UserRole
+
+
+class LoginRequest(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=1)
+
+
+class UserOut(BaseModel):
+    """Профиль пользователя. Поле name совпадает с контрактом фронтенда."""
+
+    id: uuid.UUID
+    email: EmailStr
+    name: str
+    role: UserRole
+
+
+class TokenResponse(BaseModel):
+    token: str
+    token_type: str = "bearer"
+    user: UserOut
+
+
+# --- Round schemas ---
+
+
+class RoundOut(BaseModel):
+    """Метаданные текущего раунда (публичные поля)."""
+
+    id: uuid.UUID
+    deadline: datetime
+    status: str
+
+
+# --- Topic schemas ---
+
+
+class TopicCreate(BaseModel):
+    """Создание новой темы (только для преподавателя)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=500)
+    slots: int = Field(gt=0)
+    candidate_prefs: list | None = None
+
+    @field_validator("title")
+    @classmethod
+    def title_not_whitespace(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("title не может состоять только из пробелов")
+        return v
+
+
+class TopicOut(BaseModel):
+    """Тема для владельца (преподавателя) — включает candidate_prefs."""
+
+    id: uuid.UUID
+    title: str
+    slots: int
+    candidate_prefs: list | None = None
+    created_at: datetime
+
+
+class TopicAvailableOut(BaseModel):
+    """Публичная информация о теме для студентов."""
+
+    id: uuid.UUID
+    title: str
+    slots: int
+
+
+# --- Preference schemas ---
+
+
+class PreferenceList(BaseModel):
+    """Список предпочтений студента: массив topic_id в порядке приоритетов."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    preferences: list[uuid.UUID]
+
+
+class PreferenceOut(BaseModel):
+    """Ответ с сохранённым списком предпочтений."""
+
+    preferences: list[uuid.UUID]
