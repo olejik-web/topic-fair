@@ -29,6 +29,8 @@ backend/
       auth.py                POST /auth/login, GET /auth/me
     services/
       auth.py                бизнес-логика аутентификации
+  scripts/
+    init_env.py              инициализация локального .env: генерация JWT_SECRET (stdlib)
   migrations/
     env.py                   окружение Alembic (URL из настроек приложения)
     versions/0001_auth.py    миграция: таблица users, enum user_role, демо-данные
@@ -36,6 +38,7 @@ backend/
     conftest.py              фикстуры (TestClient, env по умолчанию)
     test_auth.py             вход, /me, роли
     test_health.py           health
+    test_init_env.py         инициализация окружения на временных файлах
 ```
 
 ## 2. Архитектура и слои
@@ -51,19 +54,44 @@ backend/
 | Переменная | Назначение | Значение по умолчанию |
 |---|---|---|
 | `DATABASE_URL` | строка подключения к PostgreSQL | `postgresql+psycopg://app:app@localhost:5432/app` |
-| `JWT_SECRET` | секрет подписи JWT (обязательно заменить) | `change-me-in-env-at-least-32-bytes-long` |
+| `JWT_SECRET` | секрет подписи JWT, не короче 32 символов | нет — обязательная; генерируется `init_env.py` |
 | `JWT_ALGORITHM` | алгоритм подписи | `HS256` |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | срок жизни токена | `720` |
 | `CORS_ORIGINS` | разрешённые источники через запятую | `http://localhost:5173` |
 
 Образец — [`.env.example`](../.env.example:1). Файл `.env` не должен попадать в репозиторий.
 
+Настройки читаются в порядке приоритета: переменные окружения процесса → `.env` текущего каталога →
+корневой `.env` репозитория ([`app/config.py`](../backend/app/config.py:1)). Корневой `.env` читает и Docker Compose.
+
+### Инициализация окружения
+
+```bash
+python backend/scripts/init_env.py            # из корня репозитория
+python backend/scripts/init_env.py --help     # параметры: --env-file, --template
+```
+
+Скрипт [`scripts/init_env.py`](../backend/scripts/init_env.py:1) использует только стандартную библиотеку:
+
+- создаёт `.env` из `.env.example`, если файла нет; в существующий `.env` дописывает только отсутствующие переменные;
+- если `JWT_SECRET` пуст или отсутствует, генерирует его через `secrets.token_urlsafe` с длиной ключа по
+  `JWT_ALGORITHM`: HS256 — 32 байта, HS384 — 48, HS512 — 64 (RFC 7518, разд. 3.2);
+- не перезаписывает непустые значения в `.env` и переменные окружения процесса (если `JWT_SECRET` задан
+  в окружении, в `.env` он не пишется);
+- идемпотентен: повторный запуск не меняет файл, поэтому перезапуск приложения не меняет `JWT_SECRET`;
+- пишет файл атомарно; новый файл на Linux/macOS получает права `0600`;
+- не выводит значения секретов; сообщает только, что сделано. Код возврата `1` — ошибка (неподдерживаемый
+  алгоритм, нет шаблона, существующий `JWT_SECRET` короче 32 символов).
+
+Без `JWT_SECRET` приложение не стартует: `docker-compose.yml` требует переменную (`${JWT_SECRET:?...}`),
+а `Settings` отклоняет отсутствующее или короткое значение.
+
 ## 4. Запуск
 
 **Через Docker (рекомендуется), из корня репозитория:**
 
 ```bash
-cp .env.example .env
+python backend/scripts/init_env.py
 docker compose up -d
 curl -fsS http://localhost:8000/health
 ```

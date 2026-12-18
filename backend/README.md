@@ -16,10 +16,7 @@ Python 3.12+, FastAPI, SQLAlchemy 2, psycopg 3, Alembic, Pydantic 2, JWT + argon
 Из корня репозитория:
 
 ```bash
-cp .env.example .env
-# Сгенерируйте случайный JWT_SECRET ≥ 32 символов и заполните в .env
-#   PowerShell: -join (1..32 | ForEach-Object { 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.ToCharArray() | Get-Random })
-#   Linux/macOS: openssl rand -base64 32
+python backend/scripts/init_env.py   # создаёт .env и генерирует JWT_SECRET; повторный запуск безопасен
 docker compose up -d
 curl -fsS http://localhost:8000/health
 ```
@@ -34,7 +31,8 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-Поднимите базу и задайте `DATABASE_URL` (например, через `.env`), затем:
+Поднимите базу, выполните `python scripts/init_env.py` (из каталога `backend`) и при необходимости поправьте
+`DATABASE_URL` в корневом `.env` — приложение читает его и при запуске из `backend/`. Затем:
 
 ```bash
 alembic upgrade head
@@ -62,4 +60,5 @@ pytest -q
 ## Секреты
 
 `JWT_SECRET` и `DATABASE_URL` задаются только переменными окружения и файлом `.env`.
-Файл `.env` не должен попадать в репозиторий.
+Файл `.env` не должен попадать в репозиторий. `JWT_SECRET` генерирует `scripts/init_env.py`;
+готовых значений-примеров для него нет, и вписывать их не нужно.
