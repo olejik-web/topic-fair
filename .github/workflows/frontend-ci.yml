@@ -1,0 +1,39 @@
+name: Frontend CI
+
+# Запускать при пуше или пулл-реквесте в ветки main или master
+on:
+  push:
+    branches: [ "main", "master" ]
+    paths:
+      - 'frontend/**' # Запускать только если изменения были во frontend
+  pull_request:
+    branches: [ "main", "master" ]
+    paths:
+      - 'frontend/**'
+
+jobs:
+  build-and-lint:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20' # Укажите вашу версию Node.js
+        cache: 'npm'
+        cache-dependency-path: frontend/package-lock.json
+
+    - name: Install dependencies
+      working-directory: ./frontend
+      run: npm ci # Используем ci для чистой установки зависимостей
+
+    - name: Run Linter
+      working-directory: ./frontend
+      run: npm run lint
+
+    - name: Build project
+      working-directory: ./frontend
+      run: npm run build
