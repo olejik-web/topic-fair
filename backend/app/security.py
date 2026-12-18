@@ -36,4 +36,9 @@ def create_access_token(subject: str, role: str, expires_minutes: int | None = N
 
 def decode_token(token: str) -> dict:
     """Возвращает payload или возбуждает jwt.PyJWTError."""
-    return jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+    return jwt.decode(
+        token,
+        settings.jwt_secret,
+        algorithms=[settings.jwt_algorithm],
+        options={"require": ["sub", "exp", "iat"]},
+    )
