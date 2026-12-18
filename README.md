@@ -16,16 +16,26 @@
 ## Запуск одной командой
 
 ```bash
-cp .env.example .env
-# Сгенерируйте случайный JWT_SECRET ≥ 32 символов:
-#   PowerShell: -join (1..32 | ForEach-Object { 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.ToCharArray() | Get-Random })
-#   Linux/macOS: openssl rand -base64 32
-# Заполните JWT_SECRET=... в .env
+python backend/scripts/init_env.py   # Windows: py backend\scripts\init_env.py
 docker compose up -d
 curl -fsS http://localhost:8000/health
 ```
 
 Сервис API поднимется на `http://localhost:8000`, при старте применит миграции.
+
+### Инициализация окружения
+
+`backend/scripts/init_env.py` готовит локальный `.env` в корне репозитория (нужен только Python 3, без зависимостей):
+
+- если `.env` нет — создаёт его из `.env.example`;
+- если `JWT_SECRET` не задан — генерирует случайный ключ модулем `secrets` под алгоритм `JWT_ALGORITHM`
+  (по умолчанию HS256 — 32 байта);
+- существующие значения в `.env` и переменные окружения не перезаписывает, недостающие переменные дописывает;
+- повторный запуск ничего не меняет, поэтому `JWT_SECRET` сохраняется между перезапусками;
+- значение секрета никуда не выводит.
+
+`.env` исключён из Git. Без `JWT_SECRET` приложение не запускается: Docker Compose и настройки приложения
+требуют его явно. Не копируйте секреты из документации и чужих `.env` — каждое окружение генерирует свой.
 
 ## Запуск для разработки
 
@@ -39,6 +49,9 @@ pip install -r requirements.txt
 alembic upgrade head
 uvicorn app.main:app --reload
 ```
+
+Приложение читает корневой `.env` (созданный `init_env.py`) и при запуске из `backend/`.
+Для запуска без Docker укажите в нём `DATABASE_URL` своей базы.
 
 ### Frontend
 
