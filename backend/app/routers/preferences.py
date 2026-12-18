@@ -32,11 +32,14 @@ router = APIRouter(prefix="/api/me/preferences", tags=["preferences"])
 def get_my_preferences(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
-    _perm: Annotated[User, Depends(lambda u=Depends(get_current_user): require_permission(BusinessAction.GET_MYPREFERENCES, u))],
+    _perm: Annotated[
+        User,
+        Depends(lambda u=Depends(get_current_user): require_permission(BusinessAction.GET_MYPREFERENCES, u)),
+    ],
 ) -> PreferenceOut:
     """Чтение собственного списка предпочтений (только студент)."""
     # Получаем текущий активный раунд
-    stmt_round = select(Round).where(Round.is_active == True).limit(1)
+    stmt_round = select(Round).where(Round.is_active).limit(1)
     round_obj = db.scalar(stmt_round)
     if round_obj is None:
         return PreferenceOut(preferences=[])
@@ -65,7 +68,10 @@ def post_my_preferences(
     payload: PreferenceList,
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
-    _perm: Annotated[User, Depends(lambda u=Depends(get_current_user): require_permission(BusinessAction.POST_MYPREFERENCES, u))],
+    _perm: Annotated[
+        User,
+        Depends(lambda u=Depends(get_current_user): require_permission(BusinessAction.POST_MYPREFERENCES, u)),
+    ],
 ) -> PreferenceOut:
     """Запись собственного списка предпочтений (только студент, до дедлайна)."""
     # Сериализуем одновременные замены списка одного студента.
@@ -74,7 +80,7 @@ def post_my_preferences(
     check_round_deadline(db)
 
     # Получаем текущий активный раунд
-    stmt_round = select(Round).where(Round.is_active == True).limit(1)
+    stmt_round = select(Round).where(Round.is_active).limit(1)
     round_obj = db.scalar(stmt_round)
     if round_obj is None:
         raise HTTPException(
@@ -96,7 +102,7 @@ def post_my_preferences(
     existing_topics = {str(t.id): t for t in db.scalars(stmt_topics).all()}
 
     # Проверяем каждый topic_id
-    for i, tid in enumerate(topic_ids):
+    for _i, tid in enumerate(topic_ids):
         tid_str = str(tid)
         if tid_str not in existing_topics:
             raise HTTPException(
@@ -141,7 +147,7 @@ def post_my_preferences(
 
     # Проверяем, было ли фактическое изменение
     new_snapshot = [str(p.topic_id) for p in new_prefs]
-    has_change = (old_snapshot != new_snapshot)
+    has_change = old_snapshot != new_snapshot
 
     # Предпочтения и журнал фиксируются одним commit.
     # Запись в журнал только при фактическом изменении.

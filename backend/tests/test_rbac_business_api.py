@@ -1,7 +1,7 @@
 """Интеграционные проверки изоляции, дедлайна и транзакций RBAC-01."""
 
-from datetime import UTC, datetime, timedelta
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
 from threading import Event
 from uuid import uuid4
 
@@ -38,9 +38,13 @@ def scenario():
         db.add_all([teacher_a, teacher_b, student_a, student_b, admin, current_round, old_round])
         db.commit()
         rows = {
-            "teacher_a": teacher_a, "teacher_b": teacher_b,
-            "student_a": student_a, "student_b": student_b,
-            "admin": admin, "round": current_round, "old_round": old_round,
+            "teacher_a": teacher_a,
+            "teacher_b": teacher_b,
+            "student_a": student_a,
+            "student_b": student_b,
+            "admin": admin,
+            "round": current_round,
+            "old_round": old_round,
         }
         rows["tokens"] = {key: _token(value) for key, value in rows.items() if isinstance(value, User)}
         try:
@@ -53,18 +57,18 @@ def scenario():
                 cleanup.query(StudentPreference).filter(
                     StudentPreference.user_id.in_([student_a.id, student_b.id])
                 ).delete(synchronize_session=False)
-                cleanup.query(Topic).filter(
-                    Topic.owner_id.in_([teacher_a.id, teacher_b.id])
-                ).delete(synchronize_session=False)
+                cleanup.query(Topic).filter(Topic.owner_id.in_([teacher_a.id, teacher_b.id])).delete(
+                    synchronize_session=False
+                )
                 cleanup.query(PreferenceChange).filter(
                     PreferenceChange.round_id.in_([current_round.id, old_round.id])
                 ).delete(synchronize_session=False)
                 cleanup.query(StudentPreference).filter(
                     StudentPreference.round_id.in_([current_round.id, old_round.id])
                 ).delete(synchronize_session=False)
-                cleanup.query(Round).filter(
-                    Round.id.in_([current_round.id, old_round.id])
-                ).delete(synchronize_session=False)
+                cleanup.query(Round).filter(Round.id.in_([current_round.id, old_round.id])).delete(
+                    synchronize_session=False
+                )
                 cleanup.query(User).filter(
                     User.id.in_([teacher_a.id, teacher_b.id, student_a.id, student_b.id, admin.id])
                 ).delete(synchronize_session=False)
@@ -93,10 +97,15 @@ def test_teacher_topics_are_owner_and_current_round_scoped(client, scenario):
         assert persisted_a.owner_id == scenario["teacher_a"].id
         assert persisted_a.round_id == scenario["round"].id
     with SessionLocal() as db:
-        db.add(Topic(
-            title="A old round", slots=1, owner_id=scenario["teacher_a"].id,
-            round_id=scenario["old_round"].id, candidate_prefs=["secret-old"],
-        ))
+        db.add(
+            Topic(
+                title="A old round",
+                slots=1,
+                owner_id=scenario["teacher_a"].id,
+                round_id=scenario["old_round"].id,
+                candidate_prefs=["secret-old"],
+            )
+        )
         db.commit()
 
     response = client.get("/api/topics", headers=_auth(scenario, "teacher_a"))
@@ -123,7 +132,10 @@ def test_topic_mass_assignment_is_rejected_without_writes(client, scenario):
     with SessionLocal() as db:
         before = db.scalar(select(func.count()).select_from(Topic))
     response = _create_topic(
-        client, scenario, "teacher_a", "forbidden fields",
+        client,
+        scenario,
+        "teacher_a",
+        "forbidden fields",
         extra={"owner_id": str(scenario["teacher_b"].id), "role": "admin", "status": "published"},
     )
     assert response.status_code == 422
@@ -149,25 +161,33 @@ def test_student_preferences_are_private_and_reject_invalid_lists(client, scenar
 
     with SessionLocal() as db:
         first_log_count = db.scalar(select(func.count()).select_from(PreferenceChange))
-    repeated = client.post("/api/me/preferences", json={"preferences": [topic_id]}, headers=_auth(scenario, "student_a"))
+    repeated = client.post(
+        "/api/me/preferences", json={"preferences": [topic_id]}, headers=_auth(scenario, "student_a")
+    )
     assert repeated.status_code == 200
     with SessionLocal() as db:
         assert db.scalar(select(func.count()).select_from(PreferenceChange)) == first_log_count
 
     with SessionLocal() as db:
-        before = (db.scalar(select(func.count()).select_from(StudentPreference)),
-                  db.scalar(select(func.count()).select_from(PreferenceChange)))
+        before = (
+            db.scalar(select(func.count()).select_from(StudentPreference)),
+            db.scalar(select(func.count()).select_from(PreferenceChange)),
+        )
     invalid = client.post(
         "/api/me/preferences", json={"preferences": [topic_id, topic_id]}, headers=_auth(scenario, "student_a")
     )
     assert invalid.status_code == 422
     with SessionLocal() as db:
-        after = (db.scalar(select(func.count()).select_from(StudentPreference)),
-                 db.scalar(select(func.count()).select_from(PreferenceChange)))
+        after = (
+            db.scalar(select(func.count()).select_from(StudentPreference)),
+            db.scalar(select(func.count()).select_from(PreferenceChange)),
+        )
     assert after == before
 
     old_topic = Topic(
-        title="Old round topic", slots=1, owner_id=scenario["teacher_a"].id,
+        title="Old round topic",
+        slots=1,
+        owner_id=scenario["teacher_a"].id,
         round_id=scenario["old_round"].id,
     )
     with SessionLocal() as db:
@@ -183,24 +203,34 @@ def test_student_preferences_are_private_and_reject_invalid_lists(client, scenar
     assert empty.status_code == 200
     assert client.get("/api/me/preferences", headers=_auth(scenario, "student_a")).json() == {"preferences": []}
     with SessionLocal() as db:
-        assert db.scalar(select(func.count()).select_from(StudentPreference).where(
-            StudentPreference.user_id == scenario["student_a"].id
-        )) == 0
+        assert (
+            db.scalar(
+                select(func.count())
+                .select_from(StudentPreference)
+                .where(StudentPreference.user_id == scenario["student_a"].id)
+            )
+            == 0
+        )
 
 
 def test_preferences_reject_at_deadline_without_side_effects(client, scenario, monkeypatch):
     topic = _create_topic(client, scenario, "teacher_a", "Deadline target").json()
-    saved = client.post("/api/me/preferences", json={"preferences": [topic["id"]]}, headers=_auth(scenario, "student_a"))
+    saved = client.post(
+        "/api/me/preferences", json={"preferences": [topic["id"]]}, headers=_auth(scenario, "student_a")
+    )
     assert saved.status_code == 200
     with SessionLocal() as db:
         previous_logs = db.scalar(select(func.count()).select_from(PreferenceChange))
 
     fixed_now = datetime(2030, 1, 1, tzinfo=UTC)
+
     class FrozenDateTime:
         @classmethod
         def now(cls, tz=None):
             return fixed_now
+
     import app.authorization as authorization
+
     monkeypatch.setattr(authorization, "datetime", FrozenDateTime)
     with SessionLocal() as db:
         round_row = db.get(Round, scenario["round"].id)
@@ -210,51 +240,84 @@ def test_preferences_reject_at_deadline_without_side_effects(client, scenario, m
     rejected = client.post("/api/me/preferences", json={"preferences": []}, headers=_auth(scenario, "student_a"))
     assert rejected.status_code == 409
     with SessionLocal() as db:
-        assert db.scalar(select(func.count()).select_from(StudentPreference).where(
-            StudentPreference.user_id == scenario["student_a"].id
-        )) == 1
+        assert (
+            db.scalar(
+                select(func.count())
+                .select_from(StudentPreference)
+                .where(StudentPreference.user_id == scenario["student_a"].id)
+            )
+            == 1
+        )
         assert db.scalar(select(func.count()).select_from(PreferenceChange)) == previous_logs
     assert client.get("/api/me/preferences", headers=_auth(scenario, "student_a")).status_code == 200
 
 
 def test_preference_and_journal_rollback_together_on_journal_failure(client, scenario, monkeypatch):
     topic = _create_topic(client, scenario, "teacher_a", "Atomic target").json()
-    monkeypatch.setattr("app.routers.preferences.PreferenceChange", lambda **kwargs: (_ for _ in ()).throw(RuntimeError("journal failure")))
+    monkeypatch.setattr(
+        "app.routers.preferences.PreferenceChange",
+        lambda **kwargs: (_ for _ in ()).throw(RuntimeError("journal failure")),
+    )
     with pytest.raises(RuntimeError, match="journal failure"):
         client.post("/api/me/preferences", json={"preferences": [topic["id"]]}, headers=_auth(scenario, "student_a"))
     with SessionLocal() as db:
-        assert db.scalar(select(func.count()).select_from(StudentPreference).where(
-            StudentPreference.user_id == scenario["student_a"].id
-        )) == 0
-        assert db.scalar(select(func.count()).select_from(PreferenceChange).where(
-            PreferenceChange.user_id == scenario["student_a"].id
-        )) == 0
+        assert (
+            db.scalar(
+                select(func.count())
+                .select_from(StudentPreference)
+                .where(StudentPreference.user_id == scenario["student_a"].id)
+            )
+            == 0
+        )
+        assert (
+            db.scalar(
+                select(func.count())
+                .select_from(PreferenceChange)
+                .where(PreferenceChange.user_id == scenario["student_a"].id)
+            )
+            == 0
+        )
 
 
 @pytest.mark.parametrize("round_status", ["closed", "open"])
 def test_closed_or_expired_round_rejects_writes_without_changes(client, scenario, monkeypatch, round_status):
     topic = _create_topic(client, scenario, "teacher_a", f"Blocked {round_status}").json()
     now = datetime(2031, 5, 1, tzinfo=UTC)
+
     class FrozenDateTime:
         @classmethod
         def now(cls, tz=None):
             return now
+
     import app.authorization as authorization
+
     monkeypatch.setattr(authorization, "datetime", FrozenDateTime)
     with SessionLocal() as db:
         round_row = db.get(Round, scenario["round"].id)
         round_row.status = "closed" if round_status == "closed" else "open"
         round_row.deadline = now + timedelta(hours=1) if round_status == "closed" else now - timedelta(seconds=1)
         db.commit()
-    response = client.post("/api/me/preferences", json={"preferences": [topic["id"]]}, headers=_auth(scenario, "student_a"))
+    response = client.post(
+        "/api/me/preferences", json={"preferences": [topic["id"]]}, headers=_auth(scenario, "student_a")
+    )
     assert response.status_code == 409
     with SessionLocal() as db:
-        assert db.scalar(select(func.count()).select_from(StudentPreference).where(
-            StudentPreference.user_id == scenario["student_a"].id
-        )) == 0
-        assert db.scalar(select(func.count()).select_from(PreferenceChange).where(
-            PreferenceChange.user_id == scenario["student_a"].id
-        )) == 0
+        assert (
+            db.scalar(
+                select(func.count())
+                .select_from(StudentPreference)
+                .where(StudentPreference.user_id == scenario["student_a"].id)
+            )
+            == 0
+        )
+        assert (
+            db.scalar(
+                select(func.count())
+                .select_from(PreferenceChange)
+                .where(PreferenceChange.user_id == scenario["student_a"].id)
+            )
+            == 0
+        )
 
 
 def test_concurrent_replacements_leave_one_consistent_list_and_audits(client, scenario):
@@ -275,12 +338,8 @@ def test_concurrent_replacements_leave_one_consistent_list_and_audits(client, sc
     assert final.status_code == 200
     assert final.json()["preferences"] in ([topic_a], [topic_b])
     with SessionLocal() as db:
-        prefs = db.scalars(select(StudentPreference).where(
-            StudentPreference.user_id == scenario["student_a"].id
-        )).all()
-        logs = db.scalars(select(PreferenceChange).where(
-            PreferenceChange.user_id == scenario["student_a"].id
-        )).all()
+        prefs = db.scalars(select(StudentPreference).where(StudentPreference.user_id == scenario["student_a"].id)).all()
+        logs = db.scalars(select(PreferenceChange).where(PreferenceChange.user_id == scenario["student_a"].id)).all()
     assert len(prefs) == 1
     assert len(logs) == 2
 
@@ -317,9 +376,19 @@ def test_write_reaching_round_check_after_close_is_rejected(client, scenario, mo
 
     assert response.status_code == 409
     with SessionLocal() as db:
-        assert db.scalar(select(func.count()).select_from(StudentPreference).where(
-            StudentPreference.user_id == scenario["student_a"].id
-        )) == 0
-        assert db.scalar(select(func.count()).select_from(PreferenceChange).where(
-            PreferenceChange.user_id == scenario["student_a"].id
-        )) == 0
+        assert (
+            db.scalar(
+                select(func.count())
+                .select_from(StudentPreference)
+                .where(StudentPreference.user_id == scenario["student_a"].id)
+            )
+            == 0
+        )
+        assert (
+            db.scalar(
+                select(func.count())
+                .select_from(PreferenceChange)
+                .where(PreferenceChange.user_id == scenario["student_a"].id)
+            )
+            == 0
+        )

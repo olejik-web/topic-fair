@@ -165,4 +165,3 @@ def get_current_user_from_token(
     if user is None or not user.is_active:
         raise _UNAUTHORIZED
     return user
-

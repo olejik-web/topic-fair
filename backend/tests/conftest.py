@@ -39,4 +39,3 @@ def db_session() -> Session:
         session.close()
         # Очищаем все таблицы после теста
         Base.metadata.drop_all(bind=engine)
-

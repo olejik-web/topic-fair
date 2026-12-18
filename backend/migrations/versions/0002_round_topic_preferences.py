@@ -22,8 +22,6 @@ depends_on = None
 
 
 def upgrade() -> None:
-    bind = op.get_bind()
-
     # Таблица раундов
     op.create_table(
         "rounds",
@@ -61,8 +59,16 @@ def upgrade() -> None:
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.text("now()")),
     )
     op.create_index("ix_student_prefs_user", "student_preferences", ["user_id", "round_id"])
-    op.create_unique_constraint("uq_student_prefs_user_round_rank", "student_preferences", ["user_id", "round_id", "rank"])
-    op.create_unique_constraint("uq_student_prefs_user_round_topic", "student_preferences", ["user_id", "round_id", "topic_id"])
+    op.create_unique_constraint(
+        "uq_student_prefs_user_round_rank",
+        "student_preferences",
+        ["user_id", "round_id", "rank"],
+    )
+    op.create_unique_constraint(
+        "uq_student_prefs_user_round_topic",
+        "student_preferences",
+        ["user_id", "round_id", "topic_id"],
+    )
     op.execute("ALTER TABLE student_preferences ADD CONSTRAINT ck_student_prefs_rank_positive CHECK (rank > 0)")
 
     # Таблица журнала изменений

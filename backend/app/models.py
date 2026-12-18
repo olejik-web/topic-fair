@@ -52,9 +52,7 @@ class Round(Base):
         DateTime(timezone=True), nullable=False, server_default=sa.text("now()")
     )
 
-    __table_args__ = (
-        sa.Index("ix_rounds_active", "is_active"),
-    )
+    __table_args__ = (sa.Index("ix_rounds_active", "is_active"),)
 
 
 class Topic(Base):
@@ -67,15 +65,9 @@ class Topic(Base):
     )
     title: Mapped[str] = mapped_column(String(500), nullable=False)
     slots: Mapped[int] = mapped_column(sa.Integer, nullable=False)
-    owner_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), sa.ForeignKey("users.id"), nullable=False
-    )
-    round_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), sa.ForeignKey("rounds.id"), nullable=False
-    )
-    candidate_prefs: Mapped[list | None] = mapped_column(
-        postgresql.JSONB, nullable=True, default=None
-    )
+    owner_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), sa.ForeignKey("users.id"), nullable=False)
+    round_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), sa.ForeignKey("rounds.id"), nullable=False)
+    candidate_prefs: Mapped[list | None] = mapped_column(postgresql.JSONB, nullable=True, default=None)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=sa.text("now()")
     )
@@ -95,15 +87,9 @@ class StudentPreference(Base):
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, server_default=sa.text("gen_random_uuid()")
     )
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), sa.ForeignKey("users.id"), nullable=False
-    )
-    round_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), sa.ForeignKey("rounds.id"), nullable=False
-    )
-    topic_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), sa.ForeignKey("topics.id"), nullable=False
-    )
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), sa.ForeignKey("users.id"), nullable=False)
+    round_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), sa.ForeignKey("rounds.id"), nullable=False)
+    topic_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), sa.ForeignKey("topics.id"), nullable=False)
     rank: Mapped[int] = mapped_column(sa.Integer, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=sa.text("now()")
@@ -125,22 +111,12 @@ class PreferenceChange(Base):
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, server_default=sa.text("gen_random_uuid()")
     )
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), sa.ForeignKey("users.id"), nullable=False
-    )
-    round_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), sa.ForeignKey("rounds.id"), nullable=False
-    )
-    old_snapshot: Mapped[list | None] = mapped_column(
-        postgresql.JSONB, nullable=True, default=None
-    )
-    new_snapshot: Mapped[list | None] = mapped_column(
-        postgresql.JSONB, nullable=True, default=None
-    )
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), sa.ForeignKey("users.id"), nullable=False)
+    round_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), sa.ForeignKey("rounds.id"), nullable=False)
+    old_snapshot: Mapped[list | None] = mapped_column(postgresql.JSONB, nullable=True, default=None)
+    new_snapshot: Mapped[list | None] = mapped_column(postgresql.JSONB, nullable=True, default=None)
     changed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=sa.text("now()")
     )
 
-    __table_args__ = (
-        sa.Index("ix_pref_changes_user", "user_id", "round_id"),
-    )
+    __table_args__ = (sa.Index("ix_pref_changes_user", "user_id", "round_id"),)

@@ -1,6 +1,5 @@
 """Роутер состояния раунда: чтение метаданных."""
 
-from datetime import datetime
 from typing import Annotated
 
 import structlog
@@ -26,10 +25,13 @@ router = APIRouter(prefix="/api/round", tags=["round"])
 def get_round_status(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
-    _perm: Annotated[User, Depends(lambda u=Depends(get_current_user): require_permission(BusinessAction.GET_ROUND, u))],
+    _perm: Annotated[
+        User,
+        Depends(lambda u=Depends(get_current_user): require_permission(BusinessAction.GET_ROUND, u)),
+    ],
 ) -> Round:
     """Чтение метаданных текущего раунда (student, teacher)."""
-    stmt = select(Round).where(Round.is_active == True).limit(1)
+    stmt = select(Round).where(Round.is_active).limit(1)
     round_obj = db.scalar(stmt)
 
     if round_obj is None:

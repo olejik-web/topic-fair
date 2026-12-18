@@ -10,7 +10,8 @@ from sqlalchemy import text
 
 from .config import settings
 from .db import engine
-from .routers import auth, preferences, round as round_router, topics
+from .routers import auth, preferences, topics
+from .routers import round as round_router
 
 
 def configure_logging() -> None:
