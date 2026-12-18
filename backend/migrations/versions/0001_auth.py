@@ -21,21 +21,21 @@ DEMO_USERS = [
     {
         "id": "11111111-1111-1111-1111-111111111111",
         "email": "student@example.com",
-        "password": "student123",
+        "password": "student123",  # nosec B105 - синтетический демо-пароль (BRD)
         "full_name": "Студент Демо",
         "role": "student",
     },
     {
         "id": "22222222-2222-2222-2222-222222222222",
         "email": "teacher@example.com",
-        "password": "teacher123",
+        "password": "teacher123",  # nosec B105 - синтетический демо-пароль (BRD)
         "full_name": "Преподаватель Демо",
         "role": "teacher",
     },
     {
         "id": "33333333-3333-3333-3333-333333333333",
         "email": "admin@example.com",
-        "password": "admin123",
+        "password": "admin123",  # nosec B105 - синтетический демо-пароль (BRD)
         "full_name": "Администратор Демо",
         "role": "admin",
     },

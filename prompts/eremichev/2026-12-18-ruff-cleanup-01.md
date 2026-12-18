@@ -11,8 +11,8 @@
 - **Как проверил:** `ruff check .` — All checks passed; `ruff format --check .` — 26 files already formatted.
   Сравнение кодов ответов бизнес-маршрутов для teacher и student на заглушке БД: исходная `feature/backend-rbac-01`
   и эта ветка совпадают (404/200/403/403 и 404/403/200/200), версия с переписанной лямбдой давала 500 на всех.
-  Тесты без PostgreSQL: 66 passed, 21 падают только на подключении к БД. Полный прогон на тестовой PostgreSQL —
-  заполнить после запуска `topic-fair-tests.bat`.
+  Тесты без PostgreSQL: 66 passed, 21 падают только на подключении к БД. Полный прогон на тестовой PostgreSQL
+  (`topic-fair-tests.bat`, 18.12, 22:50): 87 passed, 0 failed; в составе INTEGRATION-01 (23:21) — 601 passed.
 - **Результат:** ruff-правки перенесены на `feature/backend-rbac-01`; шесть зависимостей RBAC возвращены к рабочей
   форме, B008 для FastAPI закрыт `extend-immutable-calls`; pre-commit с ruff v0.17.7.
 
