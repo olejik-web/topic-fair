@@ -6,18 +6,18 @@
     <!-- Состояния загрузки/ошибки/пустоты -->
     <div v-if="store.allTopicsLoading" class="empty">Загрузка тем...</div>
     <div v-else-if="store.allTopicsError" class="error">{{ store.allTopicsError }}</div>
-    
+
     <template v-else>
       <!-- Опубликованные темы -->
       <div class="card-list">
         <h3>Опубликованные темы</h3>
-        <div 
-          v-for="t in store.allTopics" 
-          :key="t.id" 
+        <div
+          v-for="t in store.allTopics"
+          :key="t.id"
           class="topic-item"
           :class="{ disabled: store.preferences.includes(t.id) }"
+          style="cursor: pointer"
           @click="addTopic(t.id)"
-          style="cursor: pointer;"
         >
           <span>{{ t.title }}</span>
           <span class="topic-quota">квота: {{ t.slots }}</span>
@@ -27,15 +27,17 @@
       <!-- Мой список -->
       <div class="form">
         <h3>Мой список</h3>
-        
+
         <!-- Если дедлайн прошел, показываем предупреждение -->
         <div v-if="isDeadlinePassed" class="alert">
           Дедлайн выбора тем прошел. Изменение предпочтений недоступно.
         </div>
-        
+
         <!-- Иначе показываем форму редактирования -->
         <div v-else>
-          <p class="meta">Введите номер ранга (1, 2, 3...) для каждой темы. Два одинаковых номера не сохраняются.</p>
+          <p class="meta">
+            Введите номер ранга (1, 2, 3...) для каждой темы. Два одинаковых номера не сохраняются.
+          </p>
 
           <div v-if="store.preferences.length === 0" class="empty">
             Вы пока не выбрали ни одной темы. Кликните по теме выше.
@@ -43,13 +45,7 @@
 
           <div v-else>
             <div v-for="id in store.preferences" :key="id" class="rank-entry">
-              <input
-                v-model="ranks[id]"
-                type="number"
-                min="1"
-                class="rank-num"
-                placeholder="№"
-              />
+              <input v-model="ranks[id]" type="number" min="1" class="rank-num" placeholder="№" />
               <div class="rank-topic">
                 <span>{{ topicById(id)?.title }}</span>
               </div>
@@ -71,7 +67,7 @@
                 {{ saving ? 'Сохранение...' : 'Сохранить' }}
               </button>
             </div>
-            
+
             <p v-if="journalMessage" class="success-text">{{ journalMessage }}</p>
           </div>
         </div>
@@ -147,9 +143,7 @@ async function save() {
 
   try {
     // сортируем массив preferences по значению ранга
-    const sorted = [...store.preferences].sort(
-      (a, b) => Number(ranks[a]) - Number(ranks[b])
-    )
+    const sorted = [...store.preferences].sort((a, b) => Number(ranks[a]) - Number(ranks[b]))
     store.preferences.splice(0, store.preferences.length, ...sorted)
     // после сортировки переназначаем ранги по порядку
     sorted.forEach((id, i) => {
@@ -158,7 +152,9 @@ async function save() {
     const success = await store.savePreferences()
     if (success) {
       journalMessage.value = 'Изменение записано в журнал.'
-      setTimeout(() => { journalMessage.value = '' }, 3000)
+      setTimeout(() => {
+        journalMessage.value = ''
+      }, 3000)
     } else {
       alert('Не удалось сохранить предпочтения.')
     }
@@ -169,27 +165,116 @@ async function save() {
 </script>
 
 <style scoped>
-.page { max-width: 900px; margin: 0 auto; }
-.tabs { display: flex; gap: 8px; margin-bottom: 16px; }
-.tabs button { padding: 8px 14px; border: 1px solid #d1d5db; background: #fff; border-radius: 8px; cursor: pointer; }
-.tabs button.active { background: #3b4cca; color: #fff; border-color: #3b4cca; }
-.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 6px; }
-.card.disabled { opacity: .5; }
-.card-head { display: flex; justify-content: space-between; align-items: center; }
-.badge.full { background: #fee2e2; color: #991b1b; padding: 2px 10px; border-radius: 999px; font-size: 12px; }
-.muted { color: #6b7280; }
-.meta { font-size: 13px; color: #374151; }
-.btn { padding: 8px 14px; border-radius: 8px; border: 1px solid #d1d5db; background: #fff; cursor: pointer; }
-.btn.primary { background: #3b4cca; color: #fff; border-color: #3b4cca; }
-.btn.small { padding: 4px 8px; }
-.btn.danger { color: #dc2626; border-color: #fca5a5; }
-.btn:disabled { opacity: .5; cursor: not-allowed; }
-.empty { padding: 30px; text-align: center; color: #6b7280; border: 1px dashed #d1d5db; border-radius: 10px; }
-.prefs { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.pref-item { display: flex; align-items: center; gap: 12px; border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px; }
-.pref-body { flex: 1; display: flex; flex-direction: column; }
-.pref-actions { display: flex; gap: 6px; }
+.page {
+  max-width: 900px;
+  margin: 0 auto;
+}
+.tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.tabs button {
+  padding: 8px 14px;
+  border: 1px solid #d1d5db;
+  background: #fff;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.tabs button.active {
+  background: #3b4cca;
+  color: #fff;
+  border-color: #3b4cca;
+}
+.cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.card {
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.card.disabled {
+  opacity: 0.5;
+}
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.badge.full {
+  background: #fee2e2;
+  color: #991b1b;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+.muted {
+  color: #6b7280;
+}
+.meta {
+  font-size: 13px;
+  color: #374151;
+}
+.btn {
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid #d1d5db;
+  background: #fff;
+  cursor: pointer;
+}
+.btn.primary {
+  background: #3b4cca;
+  color: #fff;
+  border-color: #3b4cca;
+}
+.btn.small {
+  padding: 4px 8px;
+}
+.btn.danger {
+  color: #dc2626;
+  border-color: #fca5a5;
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.empty {
+  padding: 30px;
+  text-align: center;
+  color: #6b7280;
+  border: 1px dashed #d1d5db;
+  border-radius: 10px;
+}
+.prefs {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pref-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 12px;
+}
+.pref-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.pref-actions {
+  display: flex;
+  gap: 6px;
+}
 .rank-input {
   width: 56px;
   padding: 6px;
@@ -198,8 +283,22 @@ async function save() {
   border-radius: 8px;
   font: inherit;
 }
-.save-row { margin-top: 16px; display: flex; align-items: center; gap: 12px; }
-.saved { color: #166534; font-size: 14px; }
-.rules li { margin-bottom: 8px; }
-.error-msg { color: #dc2626; font-size: 13px; margin-top: 8px; }
+.save-row {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.saved {
+  color: #166534;
+  font-size: 14px;
+}
+.rules li {
+  margin-bottom: 8px;
+}
+.error-msg {
+  color: #dc2626;
+  font-size: 13px;
+  margin-top: 8px;
+}
 </style>

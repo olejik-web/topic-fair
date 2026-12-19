@@ -1,16 +1,13 @@
 <template>
   <div class="page">
     <!-- 1. СОСТОЯНИЯ ЗАГРУЗКИ И ОШИБКИ -->
-    <div v-if="store.topicsLoading" class="empty">
-      Загрузка тем...
-    </div>
+    <div v-if="store.topicsLoading" class="empty">Загрузка тем...</div>
     <div v-else-if="store.topicsError" class="error">
       {{ store.topicsError }}
     </div>
 
     <!-- 2. ОСНОВНОЙ КОНТЕНТ (показывается, если загрузка успешна) -->
     <template v-else>
-      
       <!-- ЭКРАН ПОДТВЕРЖДЕНИЯ -->
       <div v-if="store.justPublished" class="success">
         <h2>Тема опубликована</h2>
@@ -18,16 +15,20 @@
           {{ store.justPublished.title }}, квота: {{ store.justPublished.slots }}
         </p>
         <p class="muted">
-          {{ store.justPublished.candidatePrefs 
-            ? `Предпочтения: ${store.justPublished.candidatePrefs}` 
-            : 'Предпочтения не указаны.' }}
+          {{
+            store.justPublished.candidatePrefs
+              ? `Предпочтения: ${store.justPublished.candidatePrefs}`
+              : 'Предпочтения не указаны.'
+          }}
         </p>
         <!-- <div class="card">
           <h3>{{ store.justPublished.title }}</h3>
           <p>{{ store.justPublished.course }}</p>
           <p>{{ store.justPublished.slots }} места · выбор до {{ store.justPublished.deadline }}</p>
         </div> -->
-        <button class="btn primary" @click="store.justPublished = null">Вернуться к моим темам</button>
+        <button class="btn primary" @click="store.justPublished = null">
+          Вернуться к моим темам
+        </button>
       </div>
 
       <!-- СПИСОК ТЕМ -->
@@ -37,11 +38,7 @@
             <h1>Мои темы</h1>
             <p class="muted">Управляйте темами и количеством мест для студентов.</p>
           </div>
-          <button
-            v-if="store.hasRole('teacher')"
-            class="btn primary"
-            @click="showForm = true"
-          >
+          <button v-if="store.hasRole('teacher')" class="btn primary" @click="showForm = true">
             + Добавить тему
           </button>
         </div>
@@ -49,7 +46,6 @@
         <!-- <div class="notice">
           Все опубликованные темы появятся у студентов {{ publishDateLabel }} в 09:00.
         </div> -->
-        
 
         <!-- ПУСТОЕ СОСТОЯНИЕ -->
         <div v-if="store.publishedTopics.length === 0" class="empty">
@@ -129,7 +125,9 @@
         </label>
 
         <div class="actions">
-          <button class="btn primary" :disabled="!store.isDraftValid" @click="submit">Опубликовать тему</button>
+          <button class="btn primary" :disabled="!store.isDraftValid" @click="submit">
+            Опубликовать тему
+          </button>
           <button class="btn" @click="showForm = false">Отмена</button>
         </div>
       </div>
@@ -138,7 +136,8 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+// import { ref, computed, onMounted } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useAppStore } from '../stores/app'
 
 const store = useAppStore()
@@ -151,10 +150,13 @@ onMounted(() => {
 })
 
 // Безопасное вычисление даты (если store.roundInfo.publishDate вдруг undefined)
-const publishDateLabel = computed(() => {
-  if (!store.roundInfo.publishDate) return 'скоро'
-  return new Date(store.roundInfo.publishDate).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
-})
+// const publishDateLabel = computed(() => {
+//   if (!store.roundInfo.publishDate) return 'скоро'
+//   return new Date(store.roundInfo.publishDate).toLocaleDateString('ru-RU', {
+//     day: 'numeric',
+//     month: 'long',
+//   })
+// })
 
 // Отправка формы
 async function submit() {
@@ -167,27 +169,130 @@ async function submit() {
 </script>
 
 <style scoped>
-.page { max-width: 900px; margin: 0 auto; }
-.header-row { display: flex; justify-content: space-between; align-items: center; }
-.notice { background: #eef2ff; padding: 10px 14px; border-radius: 8px; margin: 16px 0; color: #3b4cca; }
-.list { display: flex; flex-direction: column; gap: 12px; }
-.card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; }
-.card-head { display: flex; justify-content: space-between; align-items: center; }
-.badge { background: #dcfce7; color: #166534; padding: 2px 10px; border-radius: 999px; font-size: 12px; }
-.muted { color: #6b7280; }
-.meta { color: #374151; font-size: 14px; }
-.empty { padding: 30px; text-align: center; color: #6b7280; border: 1px dashed #d1d5db; border-radius: 10px; }
-.error { padding: 16px; background: #fee2e2; color: #991b1b; border-radius: 8px; margin-bottom: 16px; }
-.btn { padding: 8px 14px; border-radius: 8px; border: 1px solid #d1d5db; background: #fff; cursor: pointer; }
-.btn.primary { background: #3b4cca; color: #fff; border-color: #3b4cca; }
-.btn:disabled { opacity: .5; cursor: not-allowed; }
-.modal { position: fixed; inset: 0; background: rgba(0,0,0,.3); display: flex; align-items: center; justify-content: center; }
-.modal-box { background: #fff; padding: 24px; border-radius: 12px; width: 520px; display: flex; flex-direction: column; gap: 12px; }
-label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
-input, textarea { padding: 8px; border: 1px solid #d1d5db; border-radius: 8px; font: inherit; }
-.row { display: flex; gap: 12px; }
-.row label { flex: 1; }
-.actions { display: flex; gap: 10px; margin-top: 8px; }
-.success { text-align: center; padding: 30px; }
-.highlight { font-size: 20px; color: #3b4cca; font-weight: 600; }
+.page {
+  max-width: 900px;
+  margin: 0 auto;
+}
+.header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.notice {
+  background: #eef2ff;
+  padding: 10px 14px;
+  border-radius: 8px;
+  margin: 16px 0;
+  color: #3b4cca;
+}
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.card {
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 16px;
+}
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.badge {
+  background: #dcfce7;
+  color: #166534;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+.muted {
+  color: #6b7280;
+}
+.meta {
+  color: #374151;
+  font-size: 14px;
+}
+.empty {
+  padding: 30px;
+  text-align: center;
+  color: #6b7280;
+  border: 1px dashed #d1d5db;
+  border-radius: 10px;
+}
+.error {
+  padding: 16px;
+  background: #fee2e2;
+  color: #991b1b;
+  border-radius: 8px;
+  margin-bottom: 16px;
+}
+.btn {
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid #d1d5db;
+  background: #fff;
+  cursor: pointer;
+}
+.btn.primary {
+  background: #3b4cca;
+  color: #fff;
+  border-color: #3b4cca;
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.modal-box {
+  background: #fff;
+  padding: 24px;
+  border-radius: 12px;
+  width: 520px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+}
+input,
+textarea {
+  padding: 8px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font: inherit;
+}
+.row {
+  display: flex;
+  gap: 12px;
+}
+.row label {
+  flex: 1;
+}
+.actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+}
+.success {
+  text-align: center;
+  padding: 30px;
+}
+.highlight {
+  font-size: 20px;
+  color: #3b4cca;
+  font-weight: 600;
+}
 </style>

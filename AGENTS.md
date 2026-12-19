@@ -62,7 +62,15 @@ topic-fair/
 | Слой | Технологии |
 |---|---|
 | **Backend** | Python 3.12, FastAPI, SQLAlchemy 2 (coordinator), psycopg 3, Alembic, Pydantic 2, JWT + argon2, structlog, ruff |
-| **Frontend** | Vue 3 (Composition API), Vite, Pinia, vue-router, axios |
+| **Frontend** | Vue 3 (Composition API), Vite, Pinia, vue-router, axios, ESLint 8, Prettier |
+### Frontend-линтер (devDependencies)
+
+- `eslint@^8.57.0` — линтер (ESLint 8, совместим с `.eslintrc.cjs`)
+- `eslint-plugin-vue@^9.27.0` — правила для Vue SFC
+- `eslint-plugin-prettier@^5.2.1` — интеграция Prettier с ESLint
+- `eslint-config-prettier@^9.1.0` — отключает правила ESLint, конфликтующие с Prettier
+- `@rushstack/eslint-patch@^1.10.4` — нужен для `require('@rushstack/eslint-patch/modern-module-resolution')` в `.eslintrc.cjs`
+
 | **Database** | PostgreSQL 16 |
 | **DevOps** | Docker Compose |
 
