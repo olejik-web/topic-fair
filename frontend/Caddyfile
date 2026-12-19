@@ -1,0 +1,8 @@
+# Раздача собранного фронтенда внутри контейнера web.
+# Все неизвестные пути отдают index.html, чтобы работал vue-router при обновлении страницы.
+:80 {
+	root * /srv
+	encode zstd gzip
+	try_files {path} /index.html
+	file_server
+}
