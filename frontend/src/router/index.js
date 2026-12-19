@@ -31,7 +31,7 @@ const routes = [
 
 const router = createRouter({
   history: createWebHistory(), // Используем историю браузера (без # в URL)
-  routes
+  routes,
 })
 
 // Проверка ролей

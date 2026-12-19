@@ -6,8 +6,12 @@ export const useAppStore = defineStore('app', () => {
   // ---- РОЛЬ ----
   //const role = ref(localStorage.getItem('userRole') || 'teacher') // 'teacher' | 'student' | 'admin'
   const role = ref(localStorage.getItem('userRole') || '')
-  function setRole(r) { role.value = r }
-  function hasRole(...allowed) { return allowed.includes(role.value) }
+  function setRole(r) {
+    role.value = r
+  }
+  function hasRole(...allowed) {
+    return allowed.includes(role.value)
+  }
 
   // ---- ПРЕПОДАВАТЕЛЬ ----
   // Темы, опубликованные преподавателем
@@ -41,16 +45,16 @@ export const useAppStore = defineStore('app', () => {
   const topicsLoading = ref(false)
   const topicsError = ref(null)
 
-  async function fetchPublishedTopics(){
+  async function fetchPublishedTopics() {
     topicsLoading.value = true
     topicsError.value = null
-    try{
+    try {
       const { data } = await service.get('/topics') // Возможный эндпоинт
       publishedTopics.value = data
-    } catch (err){
+    } catch (err) {
       topicsError.value = 'Не удалось загрузить темы'
       console.error(err)
-    } finally{
+    } finally {
       topicsLoading.value = false
     }
   }
@@ -99,7 +103,7 @@ export const useAppStore = defineStore('app', () => {
   //   draft.value = emptyDraft()
   //   return true
   // }
-  async function publishDraft(){
+  async function publishDraft() {
     if (!isDraftValid.value) return false
     try {
       const { data } = await service.post('/topics', draft.value) // Отправляем данные
@@ -114,8 +118,8 @@ export const useAppStore = defineStore('app', () => {
     }
   }
 
-  const roundInfo = ref({deadline: null, publishDate: null})
-  async function fetchRoundInfo(){
+  const roundInfo = ref({ deadline: null, publishDate: null })
+  async function fetchRoundInfo() {
     try {
       const { data } = await service.get('/round') // Предполагаемый эндпоинт
       roundInfo.value = data
@@ -131,7 +135,7 @@ export const useAppStore = defineStore('app', () => {
   const allTopicsLoading = ref(false)
   const allTopicsError = ref(null)
 
-  async function fetchAllTopics(){
+  async function fetchAllTopics() {
     allTopicsLoading.value = true
     allTopicsError.value = null
     try {
@@ -149,7 +153,7 @@ export const useAppStore = defineStore('app', () => {
   const preferences = ref([])
 
   function togglePreference(id) {
-    const topic = allTopics.value.find(t => t.id === id)
+    const topic = allTopics.value.find((t) => t.id === id)
     if (!topic) return
     // если мест нет — не добавляем
     if (freeSlots(topic) <= 0 && !preferences.value.includes(id)) return
@@ -165,7 +169,9 @@ export const useAppStore = defineStore('app', () => {
   //   arr.splice(to, 0, item)
   // }
 
-  function isSelected(id) { return preferences.value.includes(id) }
+  function isSelected(id) {
+    return preferences.value.includes(id)
+  }
 
   // «занятые» места (заглушка — в реальности с бэка)
   // const takenMap = ref({ 1: 1, 2: 1 })
@@ -180,20 +186,22 @@ export const useAppStore = defineStore('app', () => {
   //const preferencesSavedUntil = ref('2026-12-25')
   const preferencesSavedUntil = computed(() => {
     if (!roundInfo.value.deadline) return '—'
-    return new Date(roundInfo.value.deadline).toLocaleDateString('ru-RU', { 
-      day: 'numeric', month: 'long', year: 'numeric' 
+    return new Date(roundInfo.value.deadline).toLocaleDateString('ru-RU', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
     })
   })
   const preferencesSavedAt = ref(null)
   async function savePreferences() {
     // preferencesSavedAt.value = new Date().toISOString()
     // return true
-    try{
-      await service.post('/me/preferences', {preferences: preferences.value})
+    try {
+      await service.post('/me/preferences', { preferences: preferences.value })
       // Фиксируем время сохранения
       preferencesSavedAt.value = new Date().toISOString()
       return true
-    } catch (err){
+    } catch (err) {
       console.error('Ошибка сохранений предпочтений', err)
       return false
     }
@@ -207,7 +215,7 @@ export const useAppStore = defineStore('app', () => {
   // const distributionRun = ref(false)
   // const assignmentResult = computed(() => {
   //   if(preferences.value.length === 0){ return null }
-    
+
   //   // 1. Собираем предпочтения всех студентов
   //   const allStudents = [
   //     {studentId: 'current_user', preferences: preferences.value},
@@ -300,14 +308,14 @@ export const useAppStore = defineStore('app', () => {
   //   //distributionRun.value = true
   //   try{
   //     // Отправляем запрос на бэкенд, чтобы он провел распределение
-  //     const { data } = await service.post('/distribution/run') 
+  //     const { data } = await service.post('/distribution/run')
   //     assignmentResult.value = data
   //     distributionRun.value = true
   //   } catch (err){
   //     console.error(err)
   //   }
   // }
-  async function fetchResult(){
+  async function fetchResult() {
     resultLoading.value = true
     resultError.value = null
     try {
@@ -341,8 +349,8 @@ export const useAppStore = defineStore('app', () => {
     //publishDate,
     justPublished,
     publishDraft,
-    topicsLoading, 
-    topicsError, 
+    topicsLoading,
+    topicsError,
     fetchPublishedTopics,
 
     // student
@@ -368,7 +376,7 @@ export const useAppStore = defineStore('app', () => {
     resultLoading,
     resultError,
     //otherStudentsPreferences,
-    roundInfo, 
-    fetchRoundInfo
+    roundInfo,
+    fetchRoundInfo,
   }
 })

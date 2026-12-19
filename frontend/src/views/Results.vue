@@ -50,16 +50,14 @@
       </div>
 
       <!-- Нет тем выше полученной -->
-      <p v-else class="no-exp card">
-        В вашем списке нет тем выше полученной. Объяснений нет.
-      </p>
+      <p v-else class="no-exp card">В вашем списке нет тем выше полученной. Объяснений нет.</p>
 
       <!-- Правило 1 -->
       <div class="rule1-note">
         <p>
-          Отсутствие нарушающей пары не исключает выгодный обмен темами между двумя
-          студентами. Такой обмен возможен. Его ограничивают предпочтения преподавателей.
-          Само распределение обмену не мешает.
+          Отсутствие нарушающей пары не исключает выгодный обмен темами между двумя студентами.
+          Такой обмен возможен. Его ограничивают предпочтения преподавателей. Само распределение
+          обмену не мешает.
         </p>
       </div>
 
@@ -71,7 +69,7 @@
 </template>
 
 <script setup>
-import {onMounted} from 'vue'
+import { onMounted } from 'vue'
 import { useAppStore } from '../stores/app'
 const store = useAppStore()
 
@@ -81,22 +79,79 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page { max-width: 700px; margin: 0 auto; }
-.card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 20px; margin-bottom: 16px; }
-.assigned .label { font-size: 13px; color: #6b7280; margin: 0; }
-.assigned h2 { margin: 6px 0; color: #3b4cca; }
-.why { background: #f9fafb; }
-.muted { color: #6b7280; }
-.btn { display: inline-block; padding: 10px 16px; border-radius: 8px; text-decoration: none; cursor: pointer; border: 1px solid #d1d5db; background: #fff; font: inherit;}
-.btn.primary { background: #3b4cca; color: #fff; border-color: #3b4cca;}
-.empty-state {text-align: center; padding: 40px;}
-.error { padding: 16px; background: #fee2e2; color: #991b1b; border-radius: 8px; }
-.warning {background: #fff3cd; border-color: #ffeeba;}
-.warning h2 {color: #856404; margin-top: 0;}
-.actions {margin-top: 20px;}
-.explanation-item { padding: 10px 0; border-bottom: 1px solid #e6ebf0; }
-.explanation-item:last-child { border-bottom: 0; }
-.reason { color: #6b7280; font-size: 14px; margin-top: 4px; }
+.page {
+  max-width: 700px;
+  margin: 0 auto;
+}
+.card {
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 20px;
+  margin-bottom: 16px;
+}
+.assigned .label {
+  font-size: 13px;
+  color: #6b7280;
+  margin: 0;
+}
+.assigned h2 {
+  margin: 6px 0;
+  color: #3b4cca;
+}
+.why {
+  background: #f9fafb;
+}
+.muted {
+  color: #6b7280;
+}
+.btn {
+  display: inline-block;
+  padding: 10px 16px;
+  border-radius: 8px;
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid #d1d5db;
+  background: #fff;
+  font: inherit;
+}
+.btn.primary {
+  background: #3b4cca;
+  color: #fff;
+  border-color: #3b4cca;
+}
+.empty-state {
+  text-align: center;
+  padding: 40px;
+}
+.error {
+  padding: 16px;
+  background: #fee2e2;
+  color: #991b1b;
+  border-radius: 8px;
+}
+.warning {
+  background: #fff3cd;
+  border-color: #ffeeba;
+}
+.warning h2 {
+  color: #856404;
+  margin-top: 0;
+}
+.actions {
+  margin-top: 20px;
+}
+.explanation-item {
+  padding: 10px 0;
+  border-bottom: 1px solid #e6ebf0;
+}
+.explanation-item:last-child {
+  border-bottom: 0;
+}
+.reason {
+  color: #6b7280;
+  font-size: 14px;
+  margin-top: 4px;
+}
 .rule1-note {
   margin-top: 16px;
   padding: 12px 14px;
@@ -105,5 +160,8 @@ onMounted(() => {
   font-size: 14px;
   border-radius: 4px;
 }
-.no-exp { color: #6b7280; font-style: italic; }
+.no-exp {
+  color: #6b7280;
+  font-style: italic;
+}
 </style>
