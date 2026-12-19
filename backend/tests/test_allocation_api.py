@@ -138,6 +138,7 @@ def test_result_before_deadline_is_conflict(client, scenario):
         try:
             response = client.get("/api/me/result", headers=_auth(scenario["student_a"]))
             assert response.status_code == 409, response.text
+            assert response.json()["detail"]["code"] == "deadline_not_reached"
             refreshed = db.get(Round, scenario["round"].id)
             assert refreshed.allocation_run_at is None
             assert db.scalar(
@@ -197,6 +198,21 @@ def test_student_without_preferences_has_no_result(client, scenario):
     """Студент без сохранённого списка не участвует в распределении: 404."""
     response = client.get("/api/me/result", headers=_auth(scenario["student_d"]))
     assert response.status_code == 404, response.text
+    assert response.json()["detail"]["code"] == "no_participation"
+
+
+def test_no_active_round_returns_no_round_code(client, scenario):
+    """Без активного раунда 404 с кодом no_round, а не отказ по участию."""
+    with SessionLocal() as db:
+        db.query(Round).filter(Round.id == scenario["round"].id).update({Round.is_active: False})
+        db.commit()
+        try:
+            response = client.get("/api/me/result", headers=_auth(scenario["student_a"]))
+            assert response.status_code == 404, response.text
+            assert response.json()["detail"]["code"] == "no_round"
+        finally:
+            db.query(Round).filter(Round.id == scenario["round"].id).update({Round.is_active: True})
+            db.commit()
 
 
 def test_allocation_runs_once_and_is_saved(client, scenario):

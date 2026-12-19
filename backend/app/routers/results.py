@@ -38,13 +38,16 @@ def get_my_result(
     if round_obj is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Текущий раунд не найден",
+            detail={"code": "no_round", "message": "Текущий раунд не найден"},
         )
 
     if datetime.now(UTC) < round_obj.deadline:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Дедлайн не наступил: результат появится после его окончания",
+            detail={
+                "code": "deadline_not_reached",
+                "message": "Дедлайн не наступил: результат появится после его окончания",
+            },
         )
 
     ensure_round_allocation(db, round_obj)
@@ -52,7 +55,10 @@ def get_my_result(
     if result is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Вы не участвовали в распределении: список тем не сохранён",
+            detail={
+                "code": "no_participation",
+                "message": "Вы не участвовали в распределении: список тем не сохранён",
+            },
         )
 
     log.info("student_result_read", user_id=str(user.id), status=result.status)
