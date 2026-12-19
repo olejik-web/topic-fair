@@ -297,10 +297,11 @@ export const useAppStore = defineStore('app', () => {
   //     }
   //   }
   // })
-  const distributionRun = ref(false)
   const assignmentResult = ref(null)
-  const resultLoading = ref(false)
   const resultError = ref(null)
+  // Состояние экрана результата: idle | loading | pending | no-round |
+  // no-participation | ready | error
+  const resultState = ref('idle')
 
   // Функция для "проведения" распределения (вызывается по кнопке)
   // async function runDistribution(){
@@ -316,22 +317,27 @@ export const useAppStore = defineStore('app', () => {
   //   }
   // }
   async function fetchResult() {
-    resultLoading.value = true
+    resultState.value = 'loading'
     resultError.value = null
+    assignmentResult.value = null
     try {
       const { data } = await service.get('/me/result')
       assignmentResult.value = data
-      distributionRun.value = true // Если результат есть, значит распределение было
+      resultState.value = 'ready'
     } catch (err) {
-      if (err.response?.status === 404) {
-        distributionRun.value = false
-        assignmentResult.value = null
+      const status = err.response?.status
+      const detail = err.response?.data?.detail || ''
+      if (status === 409) {
+        // Дедлайн ещё не наступил: распределение не запущено
+        resultState.value = 'pending'
+      } else if (status === 404) {
+        // Различаем отсутствие раунда и несохранённый список тем
+        resultState.value = detail.includes('не участвовали') ? 'no-participation' : 'no-round'
       } else {
+        resultState.value = 'error'
         resultError.value = 'Не удалось загрузить результат'
         console.error(err)
       }
-    } finally {
-      resultLoading.value = false
     }
   }
 
@@ -371,9 +377,8 @@ export const useAppStore = defineStore('app', () => {
     // results
     assignmentResult,
     //runDistribution,
-    distributionRun,
     fetchResult,
-    resultLoading,
+    resultState,
     resultError,
     //otherStudentsPreferences,
     roundInfo,
