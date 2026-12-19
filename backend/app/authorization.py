@@ -35,6 +35,7 @@ class BusinessAction(enum.StrEnum):
     READ_AVAILABLE_TOPICS = "read_available_topics"
     GET_MYPREFERENCES = "get_my_preferences"
     POST_MYPREFERENCES = "post_my_preferences"
+    GET_MY_RESULT = "get_my_result"
 
 
 # Единый mapping action -> allowed roles.
@@ -46,6 +47,7 @@ _POLICY: dict[BusinessAction, frozenset[UserRole]] = {
     BusinessAction.READ_AVAILABLE_TOPICS: frozenset({UserRole.student}),
     BusinessAction.GET_MYPREFERENCES: frozenset({UserRole.student}),
     BusinessAction.POST_MYPREFERENCES: frozenset({UserRole.student}),
+    BusinessAction.GET_MY_RESULT: frozenset({UserRole.student}),
 }
 
 
