@@ -56,7 +56,7 @@
           <p class="hint">
             Бэкенд недоступен. Можно войти в демо-режиме (любой email + пароль от 6 символов).
           </p>
-          <button type="button" class="btn demo" @click="doDemoLogin" :disabled="loading">
+          <button type="button" class="btn demo" :disabled="loading" @click="doDemoLogin">
             Войти в демо-режиме
           </button>
         </div>
@@ -173,21 +173,45 @@ function doDemoLogin() {
   border: 1px solid #e5e7eb;
   border-radius: 12px;
   padding: 28px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, .06);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
 }
-h1 { margin: 0 0 6px; }
-.muted { color: #6b7280; margin-top: 0; }
-form { display: flex; flex-direction: column; gap: 14px; margin-top: 16px; }
-label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
-input[type="email"],
-input[type="password"] {
+h1 {
+  margin: 0 0 6px;
+}
+.muted {
+  color: #6b7280;
+  margin-top: 0;
+}
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 16px;
+}
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+}
+input[type='email'],
+input[type='password'] {
   padding: 10px;
   border: 1px solid #d1d5db;
   border-radius: 8px;
   font: inherit;
 }
-.role-row { display: flex; align-items: center; gap: 14px; font-size: 14px; }
-.radio { flex-direction: row; align-items: center; gap: 6px; }
+.role-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 14px;
+}
+.radio {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
 .btn {
   padding: 10px 16px;
   border-radius: 8px;
@@ -196,9 +220,24 @@ input[type="password"] {
   cursor: pointer;
   font: inherit;
 }
-.btn.primary { background: #3b4cca; color: #fff; border-color: #3b4cca; }
-.btn:disabled { opacity: .6; cursor: not-allowed; }
-.error { color: #dc2626; font-size: 12px; }
-.error.server { font-size: 14px; }
-.hint { color: #6b7280; font-size: 12px; }
+.btn.primary {
+  background: #3b4cca;
+  color: #fff;
+  border-color: #3b4cca;
+}
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.error {
+  color: #dc2626;
+  font-size: 12px;
+}
+.error.server {
+  font-size: 14px;
+}
+.hint {
+  color: #6b7280;
+  font-size: 12px;
+}
 </style>
