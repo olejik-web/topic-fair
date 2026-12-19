@@ -1,80 +1,121 @@
 <template>
   <div class="page">
     <h1>Ваш результат</h1>
-    <!-- Проверка загрузки -->
-    <div v-if="store.resultLoading">Загрузка результата...</div>
-    <div v-else-if="store.resultError" class="card warning">{{ store.resultError }}</div>
 
-    <!--У нас будет 4 состояния: студент не выбрал предпочтения; предпочтения есть, но распределение не запущено; -->
-    <!--//распределение выполнено, но тема не досталась; тема назначена. -->
+    <!-- Загрузка: состояние idle бывает до первого запроса на монтировании -->
+    <div v-if="store.resultState === 'idle' || store.resultState === 'loading'" class="card">
+      Загрузка результата...
+    </div>
 
-    <!-- 1-е Состояние -->
-    <div v-else-if="store.preferences.length === 0" class="card empty-state">
-      <p class="muted">Вы пока не выбрали ни одной темы.</p>
+    <!-- Ошибка запроса -->
+    <div v-else-if="store.resultState === 'error'" class="card warning">
+      {{ store.resultError }}
+    </div>
+
+    <!-- Дедлайн не наступил: распределение ещё не проведено -->
+    <div v-else-if="store.resultState === 'pending'" class="card">
+      <h2>Распределение ещё не проведено</h2>
+      <p>Результат появится после окончания приёма предпочтений. Пожалуйста, ожидайте.</p>
+      <div class="actions">
+        <router-link to="/preferences" class="btn">Мои предпочтения</router-link>
+      </div>
+    </div>
+
+    <!-- Активного раунда нет -->
+    <div v-else-if="store.resultState === 'no-round'" class="card empty-state">
+      <p class="muted">Активный раунд распределения не найден.</p>
+      <p class="muted">Результат появится, когда администратор объявит раунд.</p>
+    </div>
+
+    <!-- Студент не сохранил список тем и не участвовал -->
+    <div v-else-if="store.resultState === 'no-participation'" class="card empty-state">
+      <p class="muted">Вы не сохранили список тем, поэтому не участвовали в распределении.</p>
       <router-link to="/preferences" class="btn primary">Перейти к выбору тем</router-link>
     </div>
 
-    <!-- 2-е Состояние: Ожидание -->
-    <div v-else-if="!store.distributionRun" class="card">
-      <p>Распределение еще не проведено администратором. Пожалуйста, ожидайте.</p>
-    </div>
-
-    <!-- 3-е Состояние -->
-    <div v-else-if="store.assignmentResult.status === 'unassigned'" class="card warning">
-      <h2>Тема не назначена</h2>
-      <p>{{ store.assignmentResult.message }}</p>
-      <!-- Ссылка на предпочтения уместна, если распределение можно переиграть,
-           но если дедлайн прошел, лучше убрать. Оставим для информативности. -->
-      <router-link to="/preferences" class="btn">Мои предпочтения</router-link>
-    </div>
-
-    <!-- 4-е состояние -->
-    <div v-else-if="store.assignmentResult && store.assignmentResult.status === 'assigned'">
-      <div class="assigned card">
+    <template v-else-if="store.resultState === 'ready' && store.assignmentResult">
+      <!-- Тема назначена -->
+      <div v-if="store.assignmentResult.status === 'assigned'" class="assigned card">
         <p class="label">Вам назначена тема</p>
-        <h2>{{ store.assignmentResult.topicTitle }}</h2>
-        <p class="muted">Руководитель: {{ store.assignmentResult.supervisor }}</p>
+        <h2>{{ store.assignmentResult.topic_title }}</h2>
+        <p v-if="store.assignmentResult.supervisor" class="muted">
+          Руководитель: {{ store.assignmentResult.supervisor }}
+        </p>
+        <p v-if="hasRank" class="muted">
+          Эта тема была №{{ store.assignmentResult.rank_received }} в вашем списке.
+        </p>
       </div>
 
-      <!-- Объяснения по невыигранным темам -->
-      <div v-if="store.assignmentResult.explanation.hasHigher" class="why card">
-        <h3>{{ store.assignmentResult.explanation.title }}</h3>
+      <!-- Тема не назначена -->
+      <div v-else class="card warning">
+        <h2>Тема не назначена</h2>
+        <p>
+          Ни одна из выбранных тем не досталась: все места заняли студенты с более высоким
+          приоритетом.
+        </p>
+        <router-link to="/preferences" class="btn">Мои предпочтения</router-link>
+      </div>
+
+      <!-- Объяснения: почему темы выше полученной не достались (BR-06) -->
+      <div v-if="store.assignmentResult.explanations?.length" class="why card">
+        <h3>{{ explanationsTitle }}</h3>
         <div
-          v-for="(item, i) in store.assignmentResult.explanation.items"
-          :key="i"
+          v-for="item in store.assignmentResult.explanations"
+          :key="item.topic_id"
           class="explanation-item"
         >
-          <strong>{{ item.topicTitle }}</strong>
+          <p class="explanation-head">
+            <strong>{{ item.topic_title }}</strong>
+            <span class="muted">— №{{ item.rank_in_list }} в вашем списке</span>
+          </p>
           <p class="reason">{{ item.reason }}</p>
         </div>
       </div>
 
-      <!-- Нет тем выше полученной -->
-      <p v-else class="no-exp card">В вашем списке нет тем выше полученной. Объяснений нет.</p>
+      <!-- Объяснений нет: своя формулировка для назначенной и неназначенной темы -->
+      <p v-else class="no-exp card">{{ emptyExplanationsText }}</p>
 
       <!-- Правило 1 -->
-      <div class="rule1-note">
+      <div v-if="store.assignmentResult.status === 'assigned'" class="rule1-note">
         <p>
           Отсутствие нарушающей пары не исключает выгодный обмен темами между двумя студентами.
           Такой обмен возможен. Его ограничивают предпочтения преподавателей. Само распределение
           обмену не мешает.
         </p>
       </div>
+    </template>
 
-      <div class="actions">
-        <router-link to="/preferences" class="btn primary">Мои предпочтения</router-link>
-      </div>
-    </div>
+    <!-- Страховка: неизвестное состояние или ready без данных -->
+    <div v-else class="card warning">Не удалось показать результат. Обновите страницу.</div>
   </div>
 </template>
 
 <script setup>
-import { onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useAppStore } from '../stores/app'
+
 const store = useAppStore()
 
+const explanationsTitle = computed(() =>
+  store.assignmentResult?.status === 'assigned'
+    ? 'Почему не достались темы выше'
+    : 'Почему темы не достались'
+)
+
+// rank_received равен 1 у первой темы списка, поэтому проверяем на null, а не на истинность.
+const hasRank = computed(() => {
+  const rank = store.assignmentResult?.rank_received
+  return rank !== null && rank !== undefined
+})
+
+const emptyExplanationsText = computed(() =>
+  store.assignmentResult?.status === 'assigned'
+    ? 'В вашем списке нет тем выше полученной. Объяснений нет.'
+    : 'Подробные объяснения недоступны.'
+)
+
 onMounted(() => {
-  store.fetchResult() // Пытаемся получить результат с сервера
+  store.fetchResult()
 })
 </script>
 
@@ -123,12 +164,6 @@ onMounted(() => {
   text-align: center;
   padding: 40px;
 }
-.error {
-  padding: 16px;
-  background: #fee2e2;
-  color: #991b1b;
-  border-radius: 8px;
-}
 .warning {
   background: #fff3cd;
   border-color: #ffeeba;
@@ -139,6 +174,9 @@ onMounted(() => {
 }
 .actions {
   margin-top: 20px;
+}
+.explanation-head {
+  margin: 0;
 }
 .explanation-item {
   padding: 10px 0;
