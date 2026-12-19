@@ -21,11 +21,13 @@ from .authorization import (
 from .config import settings
 from .db import Base, SessionLocal, engine, get_db
 from .deps import get_current_user, require_roles
-from .models import PreferenceChange, Round, StudentPreference, Topic, User, UserRole
+from .models import AllocationResult, PreferenceChange, Round, StudentPreference, Topic, User, UserRole
 from .schemas import (
     LoginRequest,
+    MyResultOut,
     PreferenceList,
     PreferenceOut,
+    ResultExplanationOut,
     RoundOut,
     TokenResponse,
     TopicAvailableOut,
@@ -34,6 +36,7 @@ from .schemas import (
     UserOut,
 )
 from .security import create_access_token, decode_token, hash_password, verify_password
+from .services.allocation_run import ensure_round_allocation, get_student_result
 from .services.auth import authenticate
 
 __all__ = [
@@ -48,6 +51,7 @@ __all__ = [
     "Topic",
     "StudentPreference",
     "PreferenceChange",
+    "AllocationResult",
     "LoginRequest",
     "TokenResponse",
     "UserOut",
@@ -57,6 +61,8 @@ __all__ = [
     "TopicAvailableOut",
     "PreferenceList",
     "PreferenceOut",
+    "MyResultOut",
+    "ResultExplanationOut",
     "create_access_token",
     "decode_token",
     "hash_password",
@@ -64,6 +70,8 @@ __all__ = [
     "get_current_user",
     "require_roles",
     "authenticate",
+    "ensure_round_allocation",
+    "get_student_result",
     "BusinessAction",
     "_POLICY",
     "_bearer",

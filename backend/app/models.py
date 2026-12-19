@@ -48,6 +48,13 @@ class Round(Base):
     deadline: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="open", server_default="open")
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=sa.true())
+    seed: Mapped[str] = mapped_column(
+        String(64),
+        nullable=False,
+        default=lambda: uuid.uuid4().hex,
+        server_default=sa.text("gen_random_uuid()::text"),
+    )
+    allocation_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=sa.text("now()")
     )
@@ -120,3 +127,31 @@ class PreferenceChange(Base):
     )
 
     __table_args__ = (sa.Index("ix_pref_changes_user", "user_id", "round_id"),)
+
+
+class AllocationResult(Base):
+    """Сохранённый результат распределения: тема студента и объяснения (BR-06)."""
+
+    __tablename__ = "allocation_results"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, server_default=sa.text("gen_random_uuid()")
+    )
+    round_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), sa.ForeignKey("rounds.id"), nullable=False)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), sa.ForeignKey("users.id"), nullable=False)
+    topic_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), sa.ForeignKey("topics.id"), nullable=True, default=None
+    )
+    rank_received: Mapped[int | None] = mapped_column(sa.Integer, nullable=True, default=None)
+    explanations: Mapped[list] = mapped_column(
+        postgresql.JSONB, nullable=False, default=list, server_default=sa.text("'[]'::jsonb")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=sa.text("now()")
+    )
+
+    __table_args__ = (
+        sa.Index("ix_allocation_results_round", "round_id"),
+        sa.UniqueConstraint("round_id", "user_id", name="uq_allocation_results_round_user"),
+        sa.CheckConstraint("rank_received IS NULL OR rank_received > 0", name="ck_allocation_results_rank_positive"),
+    )

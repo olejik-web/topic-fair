@@ -34,15 +34,18 @@ backend/
       round.py               GET /api/round
       topics.py              POST /api/topics, GET /api/topics, GET /api/topics/available
       preferences.py         GET /api/me/preferences, POST /api/me/preferences
+      results.py             GET /api/me/result
     services/
       auth.py                бизнес-логика аутентификации
       allocation.py          ядро распределения без блокирующих пар и объяснения
+      allocation_run.py      запуск ядра после дедлайна, сохранение результата
   scripts/
     init_env.py              инициализация локального .env: генерация JWT_SECRET (stdlib)
   migrations/
     env.py                   окружение Alembic (URL из настроек приложения)
     versions/0001_auth.py    миграция: таблица users, enum user_role, демо-данные
     versions/0002_round_topic_preferences.py  миграция: rounds, topics, student_preferences, preference_changes
+    versions/0003_allocation_api.py  миграция: seed раунда, allocation_run_at, allocation_results
   tests/
     conftest.py              фикстуры (TestClient, env по умолчанию)
     test_auth.py             вход, /me, роли, валидация JWT
@@ -51,6 +54,7 @@ backend/
     test_rbac_policy.py      полнота и корректность RBAC-политики (без БД)
     test_rbac_business_api.py  интеграционные тесты бизнес-API и RBAC с БД
     test_allocation.py       ядро распределения (без БД)
+    test_allocation_api.py   подключение ядра к API и GET /api/me/result
 ```
 
 CI-конфигурация — в корне репозитория: [`.github/workflows/backend-ci.yml`](../.github/workflows/backend-ci.yml:1).
@@ -155,7 +159,9 @@ uvicorn app.main:app --reload
 | `id` | `uuid` | PK |
 | `deadline` | `timestamptz` | дедлайн раунда |
 | `status` | `varchar(20)` | по умолчанию `open` |
+| `seed` | `varchar(64)` | зерно жеребьёвки, фиксируется до дедлайна (ОГР-3) |
 | `is_active` | `boolean` | по умолчанию `true` (индекс `ix_rounds_active`) |
+| `allocation_run_at` | `timestamptz` | когда построено распределение; `NULL` — ещё не запускалось |
 | `created_at` | `timestamptz` | `server_default now()` |
 
 **Таблица `topics`** ([`app/models.py`](../backend/app/models.py:60)) — тема курсовой/электива:
@@ -192,6 +198,18 @@ uvicorn app.main:app --reload
 | `new_snapshot` | `jsonb` | список тем после изменения |
 | `changed_at` | `timestamptz` | |
 
+**Таблица `allocation_results`** ([`app/models.py`](../backend/app/models.py:145)) — сохранённый результат распределения:
+
+| Колонка | Тип | Примечание |
+|---|---|---|
+| `id` | `uuid` | PK |
+| `round_id` | `uuid` → `rounds.id` | индекс `ix_allocation_results_round` |
+| `user_id` | `uuid` → `users.id` | уникальность `(round_id, user_id)` |
+| `topic_id` | `uuid` → `topics.id` | `NULL` — студент не получил тему |
+| `rank_received` | `integer` | место полученной темы в списке студента, с 1 |
+| `explanations` | `jsonb` | объяснения по темам выше полученной (BR-06) |
+| `created_at` | `timestamptz` | `server_default now()` |
+
 **Демонстрационные учётные записи** (синтетические данные, ОГР-6) вставляются миграцией `0001`:
 
 | Роль | Email | Пароль |
@@ -206,6 +224,7 @@ uvicorn app.main:app --reload
 - URL берётся из настроек приложения ([`migrations/env.py`](../backend/migrations/env.py:17)).
 - `0001_auth` — таблица `users`, enum `user_role`, демо-данные.
 - `0002_round_topic_preferences` — `rounds`, `topics`, `student_preferences`, `preference_changes`.
+- `0003_allocation_api` — `rounds.seed`, `rounds.allocation_run_at`, таблица `allocation_results`.
 - Накат на пустой базе: `alembic upgrade head`. Откат: `alembic downgrade base`.
 
 ## 7. API
@@ -220,10 +239,12 @@ uvicorn app.main:app --reload
 | `GET` | `/api/topics/available` | student | опубликованные темы текущего раунда |
 | `GET` | `/api/me/preferences` | student | собственный список предпочтений |
 | `POST` | `/api/me/preferences` | student | замена списка предпочтений (до дедлайна) |
+| `GET` | `/api/me/result` | student | результат после дедлайна: тема и объяснения (BR-06) |
 | `GET` | `/health` | публичный | проверка живости, статус БД в поле `db` |
 
 Роуты: [`auth.py`](../backend/app/routers/auth.py:28), [`round.py`](../backend/app/routers/round.py:25),
-[`topics.py`](../backend/app/routers/topics.py:30), [`preferences.py`](../backend/app/routers/preferences.py:31).
+[`topics.py`](../backend/app/routers/topics.py:30), [`preferences.py`](../backend/app/routers/preferences.py:31),
+[`results.py`](../backend/app/routers/results.py:1).
 
 **Пример: вход**
 
@@ -369,13 +390,30 @@ CI-инструменты — в [`requirements-ci.txt`](../backend/requirements
 
 Тесты — [`tests/test_allocation.py`](../backend/tests/test_allocation.py:1): известные случаи, граничные случаи,
 детерминизм жребия, 300 случайных входов на устойчивость и 150 малых входов с перебором всех распределений
-(результат лучший для каждого студента среди устойчивых). Ядро пока не подключено к БД и API.
+(результат лучший для каждого студента среди устойчивых).
+
+## 13.1. Подключение ядра к API (ALLOCATION-API-01)
+
+Ядро подключено к БД и API сервисом [`app/services/allocation_run.py`](../backend/app/services/allocation_run.py:1):
+
+- у раунда есть `seed` — зерно жеребьёвки, зафиксированное до дедлайна; один раунд — одно зерно;
+- после дедлайна первый запрос `GET /api/me/result` запускает расчёт (ленивый запуск). Строка раунда
+  блокируется `SELECT … FOR UPDATE`, поэтому одновременные запросы не считают распределение дважды;
+- результат сохраняется в `allocation_results` вместе с объяснениями, отметка `rounds.allocation_run_at`
+  делает расчёт идемпотентным: последующие запросы читают снимок и не пересчитывают его;
+- `GET /api/me/result` (только студент) отдаёт полученную тему, руководителя и по каждой теме списка выше
+  полученной — квоту, ваше место в очереди темы, место последнего принятого и основание приоритета.
+  До дедлайна — `409`, для студента без сохранённого списка — `404`. В теле ошибки есть машинный
+  код `detail.code`: `deadline_not_reached`, `no_round`, `no_participation` — по нему интерфейс
+  различает состояния, не разбирая текст сообщения.
+- Тесты — [`tests/test_allocation_api.py`](../backend/tests/test_allocation_api.py:1): дедлайн, роли,
+  сохранение и идемпотентность, сверка с ядром и отсутствие блокирующих пар.
+
 
 ## 14. Что ещё не сделано
 
 | Область | Состояние |
 |---|---|
-| Профильная задача: распределение без блокирующей пары | Ядро реализовано (раздел 13); не подключено к БД и API: нет хранения зерна в `Round`, запуска после дедлайна, сохранения результата и `GET /api/me/result` |
 | Сервисы `web` и `proxy` (Caddy/HTTPS) в compose | Отсутствуют (по курсу должно быть четыре сервиса) |
 | Публичный деплой | Не выполнен |
 | Бэкапы/проверка резервной ИИ-связки | Не выполнены |

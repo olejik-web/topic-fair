@@ -92,3 +92,33 @@ class PreferenceOut(BaseModel):
     """Ответ с сохранённым списком предпочтений."""
 
     preferences: list[uuid.UUID]
+
+
+# --- Allocation result schemas ---
+
+
+class ResultExplanationOut(BaseModel):
+    """Почему тема списка выше полученной не досталась студенту (BR-06)."""
+
+    topic_id: uuid.UUID
+    topic_title: str
+    rank_in_list: int
+    slots: int
+    applicants: int
+    your_position: int
+    last_admitted_position: int
+    your_basis: str
+    last_admitted_basis: str
+    reason: str
+
+
+class MyResultOut(BaseModel):
+    """Результат студента после дедлайна: полученная тема и объяснения."""
+
+    round_id: uuid.UUID
+    status: str
+    topic_id: uuid.UUID | None = None
+    topic_title: str | None = None
+    supervisor: str | None = None
+    rank_received: int | None = None
+    explanations: list[ResultExplanationOut] = Field(default_factory=list)
