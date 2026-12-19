@@ -108,9 +108,9 @@ function syncRanks() {
 syncRanks()
 watch(() => store.preferences.length, syncRanks)
 
-function onRankInput(id, e) {
-  ranks[id] = e.target.value
-}
+// function onRankInput(id, e) {
+//   ranks[id] = e.target.value
+// }
 
 const hasDupRanks = computed(() => {
   const values = Object.values(ranks).filter((v) => v !== '')
@@ -165,10 +165,6 @@ async function save() {
   } finally {
     saving.value = false
   }
-}
-
-function topicById(id) {
-  return store.allTopics.find((t) => t.id === id)
 }
 </script>
 
