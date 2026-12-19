@@ -59,7 +59,15 @@ class Round(Base):
         DateTime(timezone=True), nullable=False, server_default=sa.text("now()")
     )
 
-    __table_args__ = (sa.Index("ix_rounds_active", "is_active"),)
+    __table_args__ = (
+        sa.Index("ix_rounds_active", "is_active"),
+        sa.Index(
+            "uq_rounds_single_active",
+            "is_active",
+            unique=True,
+            postgresql_where=sa.text("is_active IS TRUE"),
+        ),
+    )
 
 
 class Topic(Base):

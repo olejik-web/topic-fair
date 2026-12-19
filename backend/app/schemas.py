@@ -39,6 +39,36 @@ class RoundOut(BaseModel):
     status: str
 
 
+class RoundCreateIn(BaseModel):
+    """Параметры создания раунда администратором."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    deadline: datetime
+
+    @field_validator("deadline")
+    @classmethod
+    def deadline_must_have_timezone(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("deadline должен содержать часовой пояс")
+        return value
+
+
+class RoundDeadlineUpdateIn(BaseModel):
+    """Новый дедлайн активного раунда."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    deadline: datetime
+
+    @field_validator("deadline")
+    @classmethod
+    def deadline_must_have_timezone(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("deadline должен содержать часовой пояс")
+        return value
+
+
 # --- Topic schemas ---
 
 
