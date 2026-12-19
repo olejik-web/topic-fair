@@ -321,18 +321,23 @@ export const useAppStore = defineStore('app', () => {
     resultError.value = null
     assignmentResult.value = null
     try {
-      const { data } = await service.get('/me/result')
+      // Первый запрос после дедлайна запускает расчёт распределения на бэкенде,
+      // поэтому таймаут выше общего для остальных запросов.
+      const { data } = await service.get('/me/result', { timeout: 120000 })
       assignmentResult.value = data
       resultState.value = 'ready'
     } catch (err) {
       const status = err.response?.status
-      const detail = err.response?.data?.detail || ''
+      // Код ошибки приходит из бэкенда, текст сообщения для логики не используется.
+      const detail = err.response?.data?.detail
+      const code = detail && typeof detail === 'object' ? detail.code : null
       if (status === 409) {
         // Дедлайн ещё не наступил: распределение не запущено
         resultState.value = 'pending'
-      } else if (status === 404) {
-        // Различаем отсутствие раунда и несохранённый список тем
-        resultState.value = detail.includes('не участвовали') ? 'no-participation' : 'no-round'
+      } else if (status === 404 && code === 'no_participation') {
+        resultState.value = 'no-participation'
+      } else if (status === 404 && code === 'no_round') {
+        resultState.value = 'no-round'
       } else {
         resultState.value = 'error'
         resultError.value = 'Не удалось загрузить результат'

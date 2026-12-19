@@ -2,8 +2,10 @@
   <div class="page">
     <h1>Ваш результат</h1>
 
-    <!-- Загрузка -->
-    <div v-if="store.resultState === 'loading'" class="card">Загрузка результата...</div>
+    <!-- Загрузка: состояние idle бывает до первого запроса на монтировании -->
+    <div v-if="store.resultState === 'idle' || store.resultState === 'loading'" class="card">
+      Загрузка результата...
+    </div>
 
     <!-- Ошибка запроса -->
     <div v-else-if="store.resultState === 'error'" class="card warning">
@@ -39,7 +41,7 @@
         <p v-if="store.assignmentResult.supervisor" class="muted">
           Руководитель: {{ store.assignmentResult.supervisor }}
         </p>
-        <p v-if="store.assignmentResult.rank_received" class="muted">
+        <p v-if="hasRank" class="muted">
           Эта тема была №{{ store.assignmentResult.rank_received }} в вашем списке.
         </p>
       </div>
@@ -70,10 +72,8 @@
         </div>
       </div>
 
-      <!-- Получена первая тема списка: объяснять нечего -->
-      <p v-else-if="store.assignmentResult.status === 'assigned'" class="no-exp card">
-        В вашем списке нет тем выше полученной. Объяснений нет.
-      </p>
+      <!-- Объяснений нет: своя формулировка для назначенной и неназначенной темы -->
+      <p v-else class="no-exp card">{{ emptyExplanationsText }}</p>
 
       <!-- Правило 1 -->
       <div v-if="store.assignmentResult.status === 'assigned'" class="rule1-note">
@@ -84,6 +84,9 @@
         </p>
       </div>
     </template>
+
+    <!-- Страховка: неизвестное состояние или ready без данных -->
+    <div v-else class="card warning">Не удалось показать результат. Обновите страницу.</div>
   </div>
 </template>
 
@@ -97,6 +100,18 @@ const explanationsTitle = computed(() =>
   store.assignmentResult?.status === 'assigned'
     ? 'Почему не достались темы выше'
     : 'Почему темы не достались'
+)
+
+// rank_received равен 1 у первой темы списка, поэтому проверяем на null, а не на истинность.
+const hasRank = computed(() => {
+  const rank = store.assignmentResult?.rank_received
+  return rank !== null && rank !== undefined
+})
+
+const emptyExplanationsText = computed(() =>
+  store.assignmentResult?.status === 'assigned'
+    ? 'В вашем списке нет тем выше полученной. Объяснений нет.'
+    : 'Подробные объяснения недоступны.'
 )
 
 onMounted(() => {
