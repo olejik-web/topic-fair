@@ -10,7 +10,7 @@ from sqlalchemy import text
 
 from .config import settings
 from .db import engine
-from .routers import auth, preferences, topics
+from .routers import auth, preferences, results, topics
 from .routers import round as round_router
 
 
@@ -56,6 +56,7 @@ app.include_router(auth.router, prefix="/api")
 app.include_router(topics.router)
 app.include_router(round_router.router)
 app.include_router(preferences.router)
+app.include_router(results.router)
 
 
 @app.get("/health", tags=["health"])

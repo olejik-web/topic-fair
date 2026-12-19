@@ -20,6 +20,7 @@ POLICY_MATRIX = {
     BusinessAction.READ_AVAILABLE_TOPICS: {UserRole.student},
     BusinessAction.GET_MYPREFERENCES: {UserRole.student},
     BusinessAction.POST_MYPREFERENCES: {UserRole.student},
+    BusinessAction.GET_MY_RESULT: {UserRole.student},
 }
 
 # Роли, которые НЕ должны иметь доступа к действию
@@ -85,6 +86,7 @@ class TestAdminNoInheritance:
             BusinessAction.READ_AVAILABLE_TOPICS,
             BusinessAction.GET_MYPREFERENCES,
             BusinessAction.POST_MYPREFERENCES,
+            BusinessAction.GET_MY_RESULT,
         ],
     )
     def test_admin_cannot_student_or_teacher_actions(self, action: BusinessAction):
@@ -163,6 +165,7 @@ class TestEnumIntegrity:
             "read_available_topics",
             "get_my_preferences",
             "post_my_preferences",
+            "get_my_result",
         }
         assert actions == expected, f"Ожидаемые действия: {expected}, получено: {actions}"
 

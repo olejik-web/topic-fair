@@ -17,11 +17,26 @@
 
 ```bash
 python backend/scripts/init_env.py   # Windows: py backend\scripts\init_env.py
-docker compose up -d
-curl -fsS http://localhost:8000/health
+docker compose up -d --build
+curl -kfsS https://localhost/health
 ```
 
-Сервис API поднимется на `http://localhost:8000`, при старте применит миграции.
+Поднимаются четыре сервиса: `proxy` (Caddy), `web` (собранный фронтенд), `api` и `db`.
+Наружу опубликованы только порты 80 и 443 у `proxy`, поэтому база и API напрямую
+из интернета недоступны. Продукт открывается на `https://localhost`, там же API:
+`/api`, `/health`, `/docs`. `api` при старте применяет миграции.
+
+Локально Caddy выпускает самоподписанный сертификат, поэтому браузер и `curl` предупреждают
+о недоверенном сертификате: в браузере примите исключение, в `curl` используйте `-k`.
+
+### Деплой на сервер
+
+1. Направьте A-запись домена на IP машины.
+2. Впишите домен в `.env`: `DOMAIN=topicfair.example.ru` (без схемы).
+3. Выполните `python backend/scripts/init_env.py && docker compose up -d --build`.
+
+Caddy сам получает и продлевает сертификат Let's Encrypt, сертификаты хранятся в томе
+`caddy_data`. Проверка: `curl -fsS https://topicfair.example.ru/health`.
 
 ### Инициализация окружения
 

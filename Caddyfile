@@ -1,0 +1,27 @@
+# Единая точка входа: HTTPS для домена из DOMAIN, локально — localhost.
+# Caddy сам получает и продлевает сертификат; данные хранятся в томе caddy_data.
+{$DOMAIN:localhost} {
+	encode zstd gzip
+
+	# API: запросы, документация и health
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+
+	handle /health {
+		reverse_proxy api:8000
+	}
+
+	handle /docs* {
+		reverse_proxy api:8000
+	}
+
+	handle /openapi.json {
+		reverse_proxy api:8000
+	}
+
+	# Всё остальное — собранный фронтенд
+	handle {
+		reverse_proxy web:80
+	}
+}
