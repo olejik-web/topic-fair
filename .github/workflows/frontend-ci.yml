@@ -31,7 +31,8 @@ jobs:
 
     - name: Install dependencies
       working-directory: ./frontend
-      run: npm ci #--include=dev
+      #run: npm ci --include=dev
+      run: npm ci
       # Используем ci для чистой установки зависимостей
       # run: |
       #   export NODE_ENV=development
