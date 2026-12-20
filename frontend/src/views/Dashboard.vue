@@ -120,15 +120,16 @@
           <textarea
             v-model="store.draft.candidatePrefs"
             rows="2"
-            placeholder="Иванов А., Петрова В."
+            placeholder="uuid1, uuid2"
           ></textarea>
+          <span v-if="store.publishError" class="error">{{ store.publishError }}</span>
         </label>
 
         <div class="actions">
           <button class="btn primary" :disabled="!store.isDraftValid" @click="submit">
             Опубликовать тему
           </button>
-          <button class="btn" @click="showForm = false">Отмена</button>
+          <button class="btn" @click="openForm">Отмена</button>
         </div>
       </div>
     </div>
@@ -165,6 +166,11 @@ async function submit() {
   if (success) {
     showForm.value = false
   }
+}
+
+function openForm() {
+  store.publishError = null
+  showForm.value = true
 }
 </script>
 

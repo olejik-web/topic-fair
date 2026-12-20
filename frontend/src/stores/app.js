@@ -59,7 +59,7 @@ export const useAppStore = defineStore('app', () => {
     }
   }
 
-  // Черновик новой темы
+  // Черновик: candidatePrefs храним строкой в UI (textarea), парсим при отправке
   function emptyDraft() {
     return {
       title: '',
@@ -71,6 +71,31 @@ export const useAppStore = defineStore('app', () => {
     }
   }
   const draft = ref(emptyDraft())
+
+  // Парсер списка UUID: обрезает пробелы, игнорирует пустые, ловит дубли и мусор
+  function parseCandidatePrefs(raw) {
+    const text = (raw || '').trim()
+    if (!text) {
+      return { value: null, error: null }
+    }
+
+    const parts = text
+      .split(/[\s,;]+/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+    const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+    const bad = parts.find((p) => !uuidRe.test(p))
+
+    if (bad) {
+      return { value: null, error: `Некорректный UUID: ${bad}` }
+    }
+    const uniq = new Set(parts.map((p) => p.toLowerCase()))
+    if (uniq.size !== parts.length) {
+      return { value: null, error: 'В списке есть повторяющиеся UUID' }
+    }
+
+    return { value: parts, error: null }
+  }
 
   // Валидация формы
   const draftErrors = computed(() => {
@@ -88,6 +113,7 @@ export const useAppStore = defineStore('app', () => {
   // Публикация
   //const publishDate = ref('2026-12-10T09:00:00')
   const justPublished = ref(null) // последняя опубликованная тема — для экрана подтверждения
+  const publishError = ref(null)
 
   // function publishDraft() {
   //   if (!isDraftValid.value) return false
@@ -104,15 +130,34 @@ export const useAppStore = defineStore('app', () => {
   //   return true
   // }
   async function publishDraft() {
+    publishError.value = null
     if (!isDraftValid.value) return false
+
+    const parsed = parseCandidatePrefs(draft.value.candidatePrefs)
+    if (parsed.error) {
+      publishError.value = parsed.error
+      return false
+    }
+
+    const payload = {
+      title: draft.value.title.trim(),
+      slots: Number(draft.value.slots),
+      candidate_prefs: parsed.value, // null либо string[] UUID
+    }
+
     try {
-      const { data } = await service.post('/topics', draft.value) // Отправляем данные
-      publishedTopics.value.push(data) // Добавляем то, что вернул сервер
-      // Сохраняем ответ сервера для экрана подтверждения
+      const { data } = await service.post('/topics', payload)
+      publishedTopics.value.push(data)
       justPublished.value = data
-      draft.value = emptyDraft() // Очищаем форму
+      draft.value = emptyDraft()
       return true
     } catch (err) {
+      const status = err?.response?.status
+      if (status === 422) {
+        publishError.value = 'Проверьте введённые данные: название, квоту и список UUID.'
+      } else {
+        publishError.value = 'Не удалось опубликовать тему. Попробуйте ещё раз.'
+      }
       console.error('Ошибка публикации', err)
       return false
     }
@@ -357,7 +402,7 @@ export const useAppStore = defineStore('app', () => {
     draft,
     draftErrors,
     isDraftValid,
-    //publishDate,
+    publishError,
     justPublished,
     publishDraft,
     topicsLoading,
