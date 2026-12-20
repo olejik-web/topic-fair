@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import service from '../ax/query'
-import { publishTopic, topicPublishErrorMessage } from '../ax/topics'
+import { publishTopic, topicPublishErrorMessage, validateCandidateNames } from '../ax/topics'
 
 export const useAppStore = defineStore('app', () => {
   // ---- РОЛЬ ----
@@ -26,7 +26,7 @@ export const useAppStore = defineStore('app', () => {
   //     deadline: '2026-12-25',
   //     status: 'published',
   //     supervisor: 'Иванов И.И.',
-  //     candidatePrefs: '',
+  //     candidateNames: '',
   //   },
   //   {
   //     id: 2,
@@ -37,7 +37,7 @@ export const useAppStore = defineStore('app', () => {
   //     deadline: '2026-12-25',
   //     status: 'published',
   //     supervisor: 'Петрова А.С.',
-  //     candidatePrefs: '',
+  //     candidateNames: '',
   //   },
   // ])
   const publishedTopics = ref([])
@@ -68,7 +68,7 @@ export const useAppStore = defineStore('app', () => {
       // course: '4 курс · Прикладная информатика',
       slots: 3,
       // deadline: '2026-12-25',
-      candidatePrefs: '',
+      candidateNames: '',
     }
   }
   const draft = ref(emptyDraft())
@@ -79,6 +79,8 @@ export const useAppStore = defineStore('app', () => {
     if (!draft.value.title.trim()) e.title = 'Укажите название темы'
     // if (!draft.value.description.trim()) e.description = 'Добавьте краткое описание'
     if (!draft.value.slots || draft.value.slots < 1) e.slots = 'Минимум 1 место'
+    const candidateError = validateCandidateNames(draft.value.candidateNames)
+    if (candidateError) e.candidateNames = candidateError
     // if (!draft.value.deadline) e.deadline = 'Укажите дедлайн'
     // else if (new Date(draft.value.deadline) < new Date()) e.deadline = 'Дедлайн уже прошёл'
     return e

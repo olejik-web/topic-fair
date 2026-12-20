@@ -16,8 +16,8 @@
         </p>
         <p class="muted">
           {{
-            store.justPublished.candidate_prefs?.length
-              ? `Предпочтения: ${store.justPublished.candidate_prefs.join(', ')}`
+            store.justPublished.candidate_names?.length
+              ? `Предпочтения: ${store.justPublished.candidate_names.join(', ')}`
               : 'Предпочтения не указаны.'
           }}
         </p>
@@ -67,8 +67,8 @@
             <!-- <p class="muted">{{ t.description }}</p>
             <p class="meta">{{ t.course }} · {{ t.slots }} места · выбор до {{ t.deadline }}</p> -->
             <p class="meta">Квота: {{ t.slots }} мест</p>
-            <p v-if="t.candidate_prefs?.length" class="meta">
-              Предпочтения: {{ t.candidate_prefs.join(', ') }}
+            <p v-if="t.candidate_names?.length" class="meta">
+              Предпочтения: {{ t.candidate_names.join(', ') }}
             </p>
           </div>
         </div>
@@ -118,12 +118,15 @@
         </label> -->
 
         <label>
-          ID студентов-кандидатов (UUID через запятую, необязательно)
+          Фамилии и имена студентов-кандидатов (через запятую или с новой строки, необязательно)
           <textarea
-            v-model="store.draft.candidatePrefs"
+            v-model="store.draft.candidateNames"
             rows="2"
-            placeholder="UUID студента 1, UUID студента 2"
+            placeholder="Иванов Иван Иванович, Петрова Анна Сергеевна"
           ></textarea>
+          <span v-if="store.draftErrors.candidateNames" class="error">
+            {{ store.draftErrors.candidateNames }}
+          </span>
         </label>
 
         <p v-if="store.publishError" class="error" role="alert">{{ store.publishError }}</p>

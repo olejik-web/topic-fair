@@ -274,8 +274,11 @@ POST /api/topics
 Authorization: Bearer <jwt>
 Content-Type: application/json
 
-{"title": "Анализ данных", "slots": 2}
+{"title": "Анализ данных", "slots": 2, "candidate_names": ["Иванов Иван Иванович"]}
 ```
+
+`candidate_names` — необязательные полные ФИО через API публикации. Backend сопоставляет их с активными студентами;
+в `candidate_prefs` сохраняются ID студентов. Неизвестное или неоднозначное ФИО отклоняется с `422`.
 
 **Пример: замена списка предпочтений (студент)**
 
