@@ -23,6 +23,7 @@
     "@playwright/test": "^1.66.1",
     "@rushstack/eslint-patch": "^1.10.4",
     "@vitejs/plugin-vue": "^6.0.8",
+    "dotenv": "^18.0.10",
     "eslint": "^8.57.0",
     "eslint-config-prettier": "^9.1.0",
     "eslint-plugin-prettier": "^5.2.1",
