@@ -124,6 +124,9 @@
             rows="2"
             placeholder="UUID студента 1, UUID студента 2"
           ></textarea>
+          <span v-if="store.draftErrors.candidatePrefs" class="error">
+            {{ store.draftErrors.candidatePrefs }}
+          </span>
         </label>
 
         <p v-if="store.publishError" class="error" role="alert">{{ store.publishError }}</p>

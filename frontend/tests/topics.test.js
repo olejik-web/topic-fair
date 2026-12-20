@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createTopicPayload, publishTopic, topicPublishErrorMessage } from '../src/ax/topics.js'
+import {
+  createTopicPayload,
+  publishTopic,
+  topicPublishErrorMessage,
+  validateCandidatePrefs,
+} from '../src/ax/topics.js'
 
 const draft = {
   title: '  Анализ данных  ',
@@ -70,4 +75,25 @@ test('topicPublishErrorMessage handles auth, permission, network, and server fai
   assert.match(topicPublishErrorMessage({ response: { status: 403 } }), /нет прав/)
   assert.match(topicPublishErrorMessage(new Error('offline')), /связаться с сервером/)
   assert.match(topicPublishErrorMessage({ response: { status: 500 } }), /Попробуйте позже/)
+})
+
+test('validateCandidatePrefs accepts empty and UUID values with whitespace', () => {
+  assert.equal(validateCandidatePrefs(''), '')
+  assert.equal(
+    validateCandidatePrefs(
+      ' 11111111-1111-4111-8111-111111111111,\n22222222-2222-4222-8222-222222222222 '
+    ),
+    ''
+  )
+})
+
+test('validateCandidatePrefs rejects names, malformed UUIDs, and duplicates', () => {
+  assert.match(validateCandidatePrefs('Иванов И.И.'), /корректные UUID/)
+  assert.match(validateCandidatePrefs('not-a-uuid'), /корректные UUID/)
+  assert.match(
+    validateCandidatePrefs(
+      '11111111-1111-4111-8111-111111111111,11111111-1111-4111-8111-111111111111'
+    ),
+    /Не повторяйте/
+  )
 })

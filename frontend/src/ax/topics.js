@@ -1,8 +1,28 @@
-export function createTopicPayload(draft) {
-  const candidatePrefs = String(draft.candidatePrefs ?? '')
-    .split(/[,\r\n]/)
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+export function parseCandidatePrefs(value) {
+  return String(value ?? '')
+    .split(/[,;\r\n]/)
     .map((candidate) => candidate.trim())
     .filter(Boolean)
+}
+
+export function validateCandidatePrefs(value) {
+  const candidates = parseCandidatePrefs(value)
+
+  if (candidates.some((candidate) => !UUID_PATTERN.test(candidate))) {
+    return 'Укажите корректные UUID студентов через запятую или с новой строки.'
+  }
+
+  if (new Set(candidates.map((candidate) => candidate.toLowerCase())).size !== candidates.length) {
+    return 'Не повторяйте UUID студентов.'
+  }
+
+  return ''
+}
+
+export function createTopicPayload(draft) {
+  const candidatePrefs = parseCandidatePrefs(draft.candidatePrefs)
 
   return {
     title: draft.title.trim(),
