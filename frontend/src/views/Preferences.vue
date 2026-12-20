@@ -1,7 +1,7 @@
 <template>
   <div class="page">
     <h2>Список предпочтений</h2>
-    <p class="meta">Дедлайн не наступил. Темы с квотами — только для чтения.</p>
+    <p v-if="!isDeadlinePassed" class="meta">Дедлайн не наступил. Темы с квотами — только для чтения.</p>
 
     <!-- Состояния загрузки/ошибки/пустоты -->
     <div v-if="store.allTopicsLoading" class="empty">Загрузка тем...</div>
@@ -79,8 +79,8 @@
 <script setup>
 import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { useAppStore } from '../stores/app'
+
 const store = useAppStore()
-// const tab = ref('feed')
 const saving = ref(false)
 const journalMessage = ref('')
 const ranks = reactive({})
@@ -104,10 +104,6 @@ function syncRanks() {
 syncRanks()
 watch(() => store.preferences.length, syncRanks)
 
-// function onRankInput(id, e) {
-//   ranks[id] = e.target.value
-// }
-
 const hasDupRanks = computed(() => {
   const values = Object.values(ranks).filter((v) => v !== '')
   return new Set(values).size !== values.length
@@ -125,11 +121,18 @@ const isDeadlinePassed = computed(() => {
 function topicById(id) {
   return store.allTopics.find((t) => t.id === id)
 }
+
 function addTopic(id) {
   if (store.preferences.includes(id)) return
+  const topic = topicById(id)
+  if (!topic) return
+  if (store.freeSlots(topic) <= 0) {
+    return
+  }
   store.preferences.push(id)
   ranks[id] = String(store.preferences.length)
 }
+
 function removeTopic(id) {
   const idx = store.preferences.indexOf(id)
   if (idx !== -1) store.preferences.splice(idx, 1)
@@ -169,51 +172,6 @@ async function save() {
   max-width: 900px;
   margin: 0 auto;
 }
-.tabs {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-.tabs button {
-  padding: 8px 14px;
-  border: 1px solid #d1d5db;
-  background: #fff;
-  border-radius: 8px;
-  cursor: pointer;
-}
-.tabs button.active {
-  background: #3b4cca;
-  color: #fff;
-  border-color: #3b4cca;
-}
-.cards {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-.card {
-  border: 1px solid #e5e7eb;
-  border-radius: 10px;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.card.disabled {
-  opacity: 0.5;
-}
-.card-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.badge.full {
-  background: #fee2e2;
-  color: #991b1b;
-  padding: 2px 10px;
-  border-radius: 999px;
-  font-size: 12px;
-}
 .muted {
   color: #6b7280;
 }
@@ -251,31 +209,49 @@ async function save() {
   border: 1px dashed #d1d5db;
   border-radius: 10px;
 }
-.prefs {
-  list-style: none;
-  padding: 0;
+.error-msg {
+  color: #dc2626;
+  font-size: 13px;
+  margin-top: 8px;
+}
+.error {
+  padding: 16px;
+  background: #fee2e2;
+  color: #991b1b;
+  border-radius: 8px;
+  margin-bottom: 16px;
+}
+.card-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  margin-bottom: 20px;
 }
-.pref-item {
+.topic-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 12px;
+}
+.topic-item.disabled {
+  opacity: 0.5;
+}
+.topic-quota {
+  color: #6b7280;
+  font-size: 13px;
+}
+.rank-entry {
   display: flex;
   align-items: center;
   gap: 12px;
   border: 1px solid #e5e7eb;
   border-radius: 10px;
   padding: 12px;
+  margin-bottom: 8px;
 }
-.pref-body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-.pref-actions {
-  display: flex;
-  gap: 6px;
-}
-.rank-input {
+.rank-num {
   width: 56px;
   padding: 6px;
   text-align: center;
@@ -283,22 +259,23 @@ async function save() {
   border-radius: 8px;
   font: inherit;
 }
-.save-row {
-  margin-top: 16px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
+.rank-topic {
+  flex: 1;
 }
-.saved {
+.alert {
+  background: #fff3cd;
+  border: 1px solid #ffeeba;
+  color: #856404;
+  padding: 10px 14px;
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+.success-text {
   color: #166534;
   font-size: 14px;
-}
-.rules li {
-  margin-bottom: 8px;
-}
-.error-msg {
-  color: #dc2626;
-  font-size: 13px;
   margin-top: 8px;
+}
+.btn-row {
+  margin-top: 12px;
 }
 </style>
