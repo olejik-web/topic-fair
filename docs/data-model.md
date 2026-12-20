@@ -1,185 +1,130 @@
-# Модель данных: Ярмарка тем
+# Модель данных
 
-Модель хранит пользователей, раунды распределения, темы преподавателей, ранжированные предпочтения студентов и историю их изменений. Ядро алгоритма распределения в этой версии работает с входными данными независимо от БД; сохранение результатов и зерна жеребьёвки в схеме пока не предусмотрено.
+**Проверено:** 2026-12-19; **снимок `main`:** `4b30d7513cf696bb392709eff6b25f656f35e395`
 
-## История изменений
+Описание сверено с [SQLAlchemy-моделями](../backend/app/models.py) и миграциями [0001](../backend/migrations/versions/0001_auth.py), [0002](../backend/migrations/versions/0002_round_topic_preferences.py), [0003](../backend/migrations/versions/0003_allocation_api.py) и [0004](../backend/migrations/versions/0004_single_active_round.py). Миграции — источник истины о физической схеме.
 
-| Дата | Автор | Изменения |
-|---|---|---|
-| 18.12.2026 | Еремичев Олег | Черновик v1 по миграциям Alembic `0001` и `0002` ветки `feature/backend-rbac-01` |
-
-## Логическая модель
+## Сущности и связи
 
 ```mermaid
 erDiagram
-    Пользователь ||--o{ Тема : "публикует"
-    Раунд ||--o{ Тема : "содержит"
-    Пользователь ||--o{ Предпочтение : "задаёт"
-    Раунд ||--o{ Предпочтение : "собирает"
-    Тема ||--o{ Предпочтение : "выбирается"
-    Пользователь ||--o{ ИзменениеПредпочтений : "изменяет"
-    Раунд ||--o{ ИзменениеПредпочтений : "фиксирует"
+    users ||--o{ topics : "создает"
+    rounds ||--o{ topics : "содержит"
+    users ||--o{ student_preferences : "составляет"
+    rounds ||--o{ student_preferences : "принимает"
+    topics ||--o{ student_preferences : "выбирается"
+    users ||--o{ preference_changes : "изменяет"
+    rounds ||--o{ preference_changes : "фиксирует"
+    rounds ||--o{ allocation_results : "сохраняет"
+    users ||--o{ allocation_results : "получает"
+    topics o|--o{ allocation_results : "назначается"
 ```
 
-| Сущность | Термин BRD | Таблица |
+`allocation_results.topic_id` допускает `NULL`: это сохраненное неназначение, а не отсутствие строки результата. Состояние `assigned`/`unassigned` вычисляется API и отдельно в БД не хранится.
+
+## Таблицы
+
+### `users`
+
+| Поле | Тип | Ограничения / назначение |
 |---|---|---|
-| Пользователь | Роль пользователя | users |
-| Раунд | Раунд | rounds |
-| Тема | Тема | topics |
-| Предпочтение | Список предпочтений студента | student_preferences |
-| Изменение предпочтений | Журнал изменения списка | preference_changes |
+| `id` | UUID | Первичный ключ |
+| `email` | `VARCHAR(255)` | Обязательное; уникальность без учета регистра обеспечена индексом по `lower(email)` |
+| `password_hash` | `VARCHAR(255)` | Обязательное; хранится хеш пароля |
+| `full_name` | `VARCHAR(255)` | Обязательное |
+| `role` | PostgreSQL enum `user_role` | `student`, `teacher` или `admin` |
+| `is_active` | `BOOLEAN` | Обязательное, по умолчанию `true` |
+| `created_at` | `TIMESTAMPTZ` | Обязательное, по умолчанию текущее время |
 
-## Физическая модель и ER-диаграмма
+### `rounds`
 
-```mermaid
-erDiagram
-    users ||--o{ topics : owner_id
-    rounds ||--o{ topics : round_id
-    users ||--o{ student_preferences : user_id
-    rounds ||--o{ student_preferences : round_id
-    topics ||--o{ student_preferences : topic_id
-    users ||--o{ preference_changes : user_id
-    rounds ||--o{ preference_changes : round_id
-    users {
-        uuid id PK
-        varchar email UK
-        varchar password_hash
-        varchar full_name
-        user_role role
-        boolean is_active
-        timestamptz created_at
-    }
-    rounds {
-        uuid id PK
-        timestamptz deadline
-        varchar status
-        boolean is_active
-        timestamptz created_at
-    }
-    topics {
-        uuid id PK
-        varchar title
-        integer slots
-        uuid owner_id FK
-        uuid round_id FK
-        jsonb candidate_prefs "O"
-        timestamptz created_at
-    }
-    student_preferences {
-        uuid id PK
-        uuid user_id FK
-        uuid round_id FK
-        uuid topic_id FK
-        integer rank
-        timestamptz updated_at
-    }
-    preference_changes {
-        uuid id PK
-        uuid user_id FK
-        uuid round_id FK
-        jsonb old_snapshot "O"
-        jsonb new_snapshot "O"
-        timestamptz changed_at
-    }
-```
-
-## Связи между таблицами
-
-| Поле | → Таблица | Смысл |
+| Поле | Тип | Ограничения / назначение |
 |---|---|---|
-| topics.owner_id | users | Преподаватель, опубликовавший тему |
-| topics.round_id | rounds | Раунд, к которому относится тема |
-| student_preferences.user_id | users | Студент, задавший предпочтение |
-| student_preferences.round_id | rounds | Раунд, для которого задано предпочтение |
-| student_preferences.topic_id | topics | Выбранная тема |
-| preference_changes.user_id | users | Автор изменения списка |
-| preference_changes.round_id | rounds | Раунд изменённого списка |
+| `id` | UUID | Первичный ключ |
+| `status` | `VARCHAR(20)` | Обязательное; строковый статус раунда |
+| `is_active` | `BOOLEAN` | Обязательное, по умолчанию `true` |
+| `deadline` | `TIMESTAMPTZ` | Обязательное |
+| `seed` | `VARCHAR(64)` | Обязательное; генерируется сервером и используется при распределении |
+| `allocation_run_at` | `TIMESTAMPTZ` | Nullable; время однократного запуска распределения |
+| `created_at` | `TIMESTAMPTZ` | Обязательное, по умолчанию текущее время |
 
-## DBML
+### `topics`
 
-```dbml
-Enum user_role {
-  student
-  teacher
-  admin
-}
-
-Table users {
-  id uuid [pk, not null, default: `gen_random_uuid()`]
-  email varchar(255) [not null]
-  password_hash varchar(255) [not null]
-  full_name varchar(255) [not null]
-  role user_role [not null]
-  is_active boolean [not null, default: true]
-  created_at timestamptz [not null, default: `now()`]
-  indexes { (lower(email)) [unique, name: 'uq_users_email'] }
-}
-
-Table rounds {
-  id uuid [pk, not null, default: `gen_random_uuid()`]
-  deadline timestamptz [not null]
-  status varchar(20) [not null, default: 'open']
-  is_active boolean [not null, default: true]
-  created_at timestamptz [not null, default: `now()`]
-  indexes { (is_active) [name: 'ix_rounds_active'] }
-}
-
-Table topics {
-  id uuid [pk, not null, default: `gen_random_uuid()`]
-  title varchar(500) [not null]
-  slots integer [not null]
-  owner_id uuid [not null, ref: > users.id]
-  round_id uuid [not null, ref: > rounds.id]
-  candidate_prefs jsonb
-  created_at timestamptz [not null, default: `now()`]
-  checks { `slots > 0` [name: 'ck_topics_slots_positive'] }
-  indexes { (owner_id) [name: 'ix_topics_owner'] (round_id) [name: 'ix_topics_round'] }
-}
-
-Table student_preferences {
-  id uuid [pk, not null, default: `gen_random_uuid()`]
-  user_id uuid [not null, ref: > users.id]
-  round_id uuid [not null, ref: > rounds.id]
-  topic_id uuid [not null, ref: > topics.id]
-  rank integer [not null]
-  updated_at timestamptz [not null, default: `now()`]
-  checks { `rank > 0` [name: 'ck_student_prefs_rank_positive'] }
-  indexes {
-    (user_id, round_id) [name: 'ix_student_prefs_user']
-    (user_id, round_id, rank) [unique, name: 'uq_student_prefs_user_round_rank']
-    (user_id, round_id, topic_id) [unique, name: 'uq_student_prefs_user_round_topic']
-  }
-}
-
-Table preference_changes {
-  id uuid [pk, not null, default: `gen_random_uuid()`]
-  user_id uuid [not null, ref: > users.id]
-  round_id uuid [not null, ref: > rounds.id]
-  old_snapshot jsonb
-  new_snapshot jsonb
-  changed_at timestamptz [not null, default: `now()`]
-  indexes { (user_id, round_id) [name: 'ix_pref_changes_user'] }
-}
-```
-
-## Ограничения и примечания
-
-| Таблица | CHECK / UNIQUE | Индексы и назначение |
+| Поле | Тип | Ограничения / назначение |
 |---|---|---|
-| users | `uq_users_email`: уникальность `lower(email)` | уникальный функциональный индекс |
-| rounds | — | `ix_rounds_active` для поиска активного раунда |
-| topics | `ck_topics_slots_positive`: квота больше нуля | `ix_topics_owner`, `ix_topics_round` |
-| student_preferences | `ck_student_prefs_rank_positive`; уникальные тема и ранг в списке студента раунда | `ix_student_prefs_user` |
-| preference_changes | — | `ix_pref_changes_user` для журнала пользователя в раунде |
+| `id` | UUID | Первичный ключ |
+| `round_id` | UUID | Обязательный внешний ключ на `rounds.id` |
+| `owner_id` | UUID | Обязательный внешний ключ на `users.id` |
+| `title` | `VARCHAR(500)` | Обязательное |
+| `slots` | `INTEGER` | Обязательное, строго больше нуля |
+| `candidate_prefs` | `JSONB` | Nullable; настройки/список предпочтений кандидатов, не внешний ключ |
+| `created_at` | `TIMESTAMPTZ` | Обязательное, по умолчанию текущее время |
 
-`candidate_prefs` хранит необязательный упорядоченный список идентификаторов кандидатов преподавателя. `old_snapshot` и `new_snapshot` допускают `NULL`; приложение записывает снимки последовательности идентификаторов при фактическом изменении.
+### `student_preferences`
 
-## Перечисления
-
-| Перечисление | Значения | Назначение |
+| Поле | Тип | Ограничения / назначение |
 |---|---|---|
-| user_role | `student`, `teacher`, `admin` | Роль пользователя |
+| `id` | UUID | Первичный ключ |
+| `user_id` | UUID | Обязательный внешний ключ на `users.id` |
+| `round_id` | UUID | Обязательный внешний ключ на `rounds.id` |
+| `topic_id` | UUID | Обязательный внешний ключ на `topics.id` |
+| `rank` | `INTEGER` | Обязательный, строго больше нуля |
+| `updated_at` | `TIMESTAMPTZ` | Обязательное, по умолчанию текущее время |
 
-## Границы версии
+Для одной пары `(user_id, round_id)` значения `rank` и `topic_id` уникальны: студент не может поставить одинаковый ранг двум темам или выбрать одну тему дважды.
 
-Модель отражает ревизии `0001` и `0002`; в `topic-fair-worktree-integration` также остаются ровно эти две миграции. Слияние `feature/allocation-core-01` не добавило миграций или таблиц: согласно `docs/backend.md` интеграционной ветки, ядро работает как чистая функция вне БД и API. Хранение жеребьёвочного seed, итоговых назначений и объяснений потребует отдельного решения: сейчас API `GET /api/me/result` и соответствующей таблицы результата нет.
+### `preference_changes`
+
+| Поле | Тип | Ограничения / назначение |
+|---|---|---|
+| `id` | UUID | Первичный ключ |
+| `user_id` | UUID | Обязательный внешний ключ на `users.id` |
+| `round_id` | UUID | Обязательный внешний ключ на `rounds.id` |
+| `old_snapshot` | `JSONB` | Nullable; предыдущее состояние списка |
+| `new_snapshot` | `JSONB` | Nullable; новое состояние списка |
+| `changed_at` | `TIMESTAMPTZ` | Обязательное, по умолчанию текущее время |
+
+### `allocation_results`
+
+| Поле | Тип | Ограничения / назначение |
+|---|---|---|
+| `id` | UUID | Первичный ключ |
+| `round_id` | UUID | Обязательный внешний ключ на `rounds.id` |
+| `user_id` | UUID | Обязательный внешний ключ на `users.id` |
+| `topic_id` | UUID | Nullable; внешний ключ на `topics.id`, `NULL` означает неназначение |
+| `rank_received` | `INTEGER` | Nullable; если задан, строго больше нуля |
+| `explanations` | `JSONB` | Обязательное, по умолчанию пустой массив; объяснения результата |
+| `created_at` | `TIMESTAMPTZ` | Обязательное, по умолчанию текущее время |
+
+Для пары `(round_id, user_id)` допускается не более одной строки результата.
+
+## Ключевые индексы и ограничения
+
+| Объект | Гарантия |
+|---|---|
+| `uq_users_email` | Email уникален без учета регистра (`lower(email)`) |
+| `uq_student_prefs_user_round_rank` | У студента в раунде нет повторяющихся рангов |
+| `uq_student_prefs_user_round_topic` | У студента в раунде нет повторяющихся тем |
+| `uq_allocation_results_round_user` | Не более одного результата на студента в раунде |
+| `ck_topics_slots_positive` | Квота темы больше нуля |
+| `ck_student_prefs_rank_positive` | Ранг предпочтения больше нуля |
+| `ck_allocation_results_rank_positive` | Полученный ранг больше нуля либо `NULL` |
+| `uq_rounds_single_active` | Частичный уникальный индекс по `is_active`, только для строк `is_active IS TRUE`; допускается не более одного активного раунда |
+
+Миграция 0004 создаёт частичный индекс `uq_rounds_single_active`; если в существующих данных несколько активных раундов, миграция не сможет примениться до устранения конфликта.
+
+## Поведение, связанное с моделью
+
+- Предпочтения записываются вместе с записью об изменении в одной транзакции; детали API — в [preferences router](../backend/app/routers/preferences.py).
+- [GET `/api/me/result`](../backend/app/routers/results.py) после дедлайна запускает распределение при первом запросе. [Сервис запуска](../backend/app/services/allocation_run.py) блокирует строку раунда, сохраняет `allocation_results` и устанавливает `allocation_run_at`; повторный запрос возвращает сохраненный результат.
+- Студент без сохраненных предпочтений не получает строку в `allocation_results`; API возвращает `404 no_participation`. До дедлайна распределение не запускается.
+- `seed` принадлежит серверу: клиент не задает его при создании раунда.
+
+## История миграций
+
+| Ревизия | Изменение |
+|---|---|
+| `0001_auth` | Пользователи и enum роли |
+| `0002_round_topic_preferences` | Раунды, темы, предпочтения студентов и журнал изменений |
+| `0003_allocation_api` | Seed и отметка запуска на раунде, сохраненные результаты распределения |
+| `0004_single_active_round` | Частичный уникальный индекс для единственного активного раунда |
