@@ -7,7 +7,9 @@ const STATE_FILE = path.resolve('test-results', 'e2e-state.json')
 
 async function loginAs(ctx, email, password) {
   if (!email || !password) {
-    throw new Error('Задайте E2E_ADMIN_EMAIL/E2E_ADMIN_PASSWORD и т.д. в окружении (например, в .env.e2e)')
+    throw new Error(
+      'Задайте E2E_ADMIN_EMAIL/E2E_ADMIN_PASSWORD и т.д. в окружении (например, в .env.e2e)'
+    )
   }
   const res = await ctx.post(`${API}/api/auth/login`, {
     data: { email, password },
@@ -33,11 +35,7 @@ async function createRound(ctx, adminToken, deadline) {
 export default async function globalSetup() {
   const ctx = await request.newContext()
 
-  const adminToken = await loginAs(
-    ctx,
-    process.env.E2E_ADMIN_EMAIL,
-    process.env.E2E_ADMIN_PASSWORD,
-  )
+  const adminToken = await loginAs(ctx, process.env.E2E_ADMIN_EMAIL, process.env.E2E_ADMIN_PASSWORD)
 
   const futureDeadline = new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString()
 
@@ -67,10 +65,7 @@ export default async function globalSetup() {
   }
 
   fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true })
-  fs.writeFileSync(
-    STATE_FILE,
-    JSON.stringify({ roundId: round.id, adminToken }, null, 2),
-  )
+  fs.writeFileSync(STATE_FILE, JSON.stringify({ roundId: round.id, adminToken }, null, 2))
 
   await ctx.dispose()
 }

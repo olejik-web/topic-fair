@@ -8,7 +8,7 @@ const STUDENT_PASSWORD = process.env.E2E_STUDENT_PASSWORD
 function requireCreds(email, password, name) {
   if (!email || !password) {
     throw new Error(
-      `Задайте E2E_${name}_EMAIL и E2E_${name}_PASSWORD в окружении (например, в .env.e2e)`,
+      `Задайте E2E_${name}_EMAIL и E2E_${name}_PASSWORD в окружении (например, в .env.e2e)`
     )
   }
 }

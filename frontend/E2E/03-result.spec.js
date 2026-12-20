@@ -24,6 +24,10 @@ test('после закрытия раунда студент видит рез�
   await expect(page).toHaveURL(/\/preferences/)
   await page.goto('/results')
 
-  await expect(page.getByText(/Вам назначена тема|Тема не назначена/)).toBeVisible({ timeout: 60_000 })
-  await expect(page.getByText(/Почему не достались|Объяснений нет|Подробные объяснения/)).toBeVisible()
+  await expect(page.getByText(/Вам назначена тема|Тема не назначена/)).toBeVisible({
+    timeout: 60_000,
+  })
+  await expect(
+    page.getByText(/Почему не достались|Объяснений нет|Подробные объяснения/)
+  ).toBeVisible()
 })

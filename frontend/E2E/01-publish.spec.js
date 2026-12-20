@@ -1,6 +1,8 @@
 import { test, expect } from './fixtures.js'
 
-test('преподаватель публикует тему: пустые и заполненные предпочтения', async ({ teacherPage: page }) => {
+test('преподаватель публикует тему: пустые и заполненные предпочтения', async ({
+  teacherPage: page,
+}) => {
   await expect(page.getByText(/Преподаватель/i)).toBeVisible()
 
   await page.click('text=+ Добавить тему')
