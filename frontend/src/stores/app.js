@@ -1,7 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import service from '../ax/query'
-import { publishTopic, topicPublishErrorMessage } from '../ax/topics'
 
 export const useAppStore = defineStore('app', () => {
   // ---- РОЛЬ ----
@@ -89,7 +88,6 @@ export const useAppStore = defineStore('app', () => {
   // Публикация
   //const publishDate = ref('2026-12-10T09:00:00')
   const justPublished = ref(null) // последняя опубликованная тема — для экрана подтверждения
-  const publishError = ref(null)
 
   // function publishDraft() {
   //   if (!isDraftValid.value) return false
@@ -106,17 +104,16 @@ export const useAppStore = defineStore('app', () => {
   //   return true
   // }
   async function publishDraft() {
-    publishError.value = null
     if (!isDraftValid.value) return false
     try {
-      const data = await publishTopic(service, draft.value)
-      publishedTopics.value.push(data)
+      const { data } = await service.post('/topics', draft.value) // Отправляем данные
+      publishedTopics.value.push(data) // Добавляем то, что вернул сервер
       // Сохраняем ответ сервера для экрана подтверждения
       justPublished.value = data
       draft.value = emptyDraft() // Очищаем форму
       return true
     } catch (err) {
-      publishError.value = topicPublishErrorMessage(err)
+      console.error('Ошибка публикации', err)
       return false
     }
   }
@@ -362,7 +359,6 @@ export const useAppStore = defineStore('app', () => {
     isDraftValid,
     //publishDate,
     justPublished,
-    publishError,
     publishDraft,
     topicsLoading,
     topicsError,

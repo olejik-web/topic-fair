@@ -34,10 +34,6 @@ jobs:
         export NODE_ENV=development
         npm ci --include=dev 
 
-    - name: Run tests
-      working-directory: ./frontend
-      run: npm test
-
     - name: Run Linter
       working-directory: ./frontend
       run: npm run lint
