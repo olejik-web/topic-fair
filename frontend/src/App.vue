@@ -18,6 +18,11 @@
 
       <!-- Кнопка выхода, если авторизован -->
       <button v-if="store.role" @click="logout">Выйти</button>
+
+      <!-- Индикация текущей роли (требование #51) -->
+      <span v-if="store.role" class="role-badge">
+        Вы вошли как: {{ roleLabel }}
+      </span>
     </nav>
     <hr />
     <router-view></router-view>
@@ -28,9 +33,20 @@
 // import { useRoute, useRouter } from 'vue-router'
 import { useRouter } from 'vue-router'
 import { useAppStore } from './stores/app'
+import { computed } from 'vue'
+
 const store = useAppStore()
 // const route = useRoute()
 const router = useRouter()
+
+const roleLabel = computed(() => {
+  switch (store.role) {
+    case 'teacher': return 'Преподаватель'
+    case 'student': return 'Студент'
+    case 'admin': return 'Администратор'
+    default: return store.role
+  }
+})
 
 function logout() {
   localStorage.removeItem('apiToken')
@@ -56,5 +72,10 @@ nav a.router-link-active {
 }
 nav a.hover {
   text-decoration: underline;
+}
+.role-badge {
+  margin-left: 12px;
+  color: #374151;
+  font-size: 14px;
 }
 </style>
