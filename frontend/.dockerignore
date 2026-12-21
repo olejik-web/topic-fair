@@ -1,9 +1,8 @@
-node_modules
-dist
-.git
-.gitignore
-*.log
-.env.local
-.env.*.local
-.vscode
-.idea
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+npm-debug.log*
+Dockerfile
+.dockerignore

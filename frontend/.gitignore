@@ -36,3 +36,13 @@ __screenshots__/
 
 # Vite
 *.timestamp-*-*.mjs
+
+# Playwright E2E
+test-results/
+playwright-report/
+blob-report/
+
+# Env (секреты тестового окружения)
+.env
+.env.*
+!.env.e2e.example

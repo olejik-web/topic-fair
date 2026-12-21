@@ -21,11 +21,6 @@
               : 'Предпочтения не указаны.'
           }}
         </p>
-        <!-- <div class="card">
-          <h3>{{ store.justPublished.title }}</h3>
-          <p>{{ store.justPublished.course }}</p>
-          <p>{{ store.justPublished.slots }} места · выбор до {{ store.justPublished.deadline }}</p>
-        </div> -->
         <button class="btn primary" @click="store.justPublished = null">
           Вернуться к моим темам
         </button>
@@ -37,25 +32,15 @@
           <div>
             <h1>Мои темы</h1>
             <p class="muted">Управляйте темами и количеством мест для студентов.</p>
+            <p v-if="deadlineLabel" class="muted">Дедлайн выбора тем: {{ deadlineLabel }}</p>
           </div>
-          <button v-if="store.hasRole('teacher')" class="btn primary" @click="showForm = true">
+          <button v-if="store.hasRole('teacher')" class="btn primary" @click="openForm">
             + Добавить тему
           </button>
         </div>
 
-        <!-- <div class="notice">
-          Все опубликованные темы появятся у студентов {{ publishDateLabel }} в 09:00.
-        </div> -->
-
         <!-- ПУСТОЕ СОСТОЯНИЕ -->
-        <div v-if="store.publishedTopics.length === 0" class="empty">
-          <!-- <template v-if="store.hasRole('teacher')">
-            У вас пока нет тем. Нажмите «Добавить тему», чтобы создать первую.
-          </template>
-          <template v-else>
-            Опубликованных тем пока нет.
-          </template> -->
-        </div>
+        <div v-if="store.publishedTopics.length === 0" class="empty"></div>
 
         <!-- СПИСОК -->
         <div v-else class="list">
@@ -64,8 +49,6 @@
               <h3>{{ t.title }}</h3>
               <span class="badge">Опубликована</span>
             </div>
-            <!-- <p class="muted">{{ t.description }}</p>
-            <p class="meta">{{ t.course }} · {{ t.slots }} места · выбор до {{ t.deadline }}</p> -->
             <p class="meta">Квота: {{ t.slots }} мест</p>
             <p v-if="t.candidatePrefs" class="meta">Предпочтения: {{ t.candidatePrefs }}</p>
           </div>
@@ -91,45 +74,22 @@
           <span v-if="store.draftErrors.slots" class="error">{{ store.draftErrors.slots }}</span>
         </label>
 
-        <!-- <label>
-          Краткое описание
-          <textarea v-model="store.draft.description" rows="3"></textarea>
-          <span v-if="store.draftErrors.description" class="error">{{ store.draftErrors.description }}</span>
-        </label>
-
-        <div class="row">
-          <label>
-            Курс / направление
-            <input v-model="store.draft.course" type="text" />
-          </label>
-          <label>
-            Количество мест (слоты)
-            <input v-model.number="store.draft.slots" type="number" min="1" />
-            <span v-if="store.draftErrors.slots" class="error">{{ store.draftErrors.slots }}</span>
-          </label>
-        </div>
-
-        <label>
-          Дедлайн выбора
-          <input v-model="store.draft.deadline" type="date" />
-          <span v-if="store.draftErrors.deadline" class="error">{{ store.draftErrors.deadline }}</span>
-        </label> -->
-
         <label>
           Предпочтения по кандидатам (необязательно)
           <textarea
             v-model="store.draft.candidatePrefs"
             rows="2"
-            placeholder="uuid1, uuid2"
+            placeholder="Иванов А., Петрова В."
           ></textarea>
-          <span v-if="store.publishError" class="error">{{ store.publishError }}</span>
         </label>
+
+        <p v-if="store.publishError" class="error">{{ store.publishError }}</p>
 
         <div class="actions">
           <button class="btn primary" :disabled="!store.isDraftValid" @click="submit">
             Опубликовать тему
           </button>
-          <button class="btn" @click="openForm">Отмена</button>
+          <button class="btn" @click="showForm = false">Отмена</button>
         </div>
       </div>
     </div>
@@ -137,12 +97,20 @@
 </template>
 
 <script setup>
-// import { ref, computed, onMounted } from 'vue'
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useAppStore } from '../stores/app'
 
 const store = useAppStore()
 const showForm = ref(false)
+
+const deadlineLabel = computed(() => {
+  if (!store.roundInfo.deadline) return null
+  return new Date(store.roundInfo.deadline).toLocaleDateString('ru-RU', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
+})
 
 // Загружаем темы при открытии страницы
 onMounted(() => {
@@ -150,14 +118,10 @@ onMounted(() => {
   store.fetchPublishedTopics()
 })
 
-// Безопасное вычисление даты (если store.roundInfo.publishDate вдруг undefined)
-// const publishDateLabel = computed(() => {
-//   if (!store.roundInfo.publishDate) return 'скоро'
-//   return new Date(store.roundInfo.publishDate).toLocaleDateString('ru-RU', {
-//     day: 'numeric',
-//     month: 'long',
-//   })
-// })
+function openForm() {
+  showForm.value = true
+  store.publishError = null
+}
 
 // Отправка формы
 async function submit() {
@@ -166,11 +130,6 @@ async function submit() {
   if (success) {
     showForm.value = false
   }
-}
-
-function openForm() {
-  store.publishError = null
-  showForm.value = true
 }
 </script>
 
