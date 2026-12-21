@@ -82,20 +82,18 @@ sudo install -d -m 700 /var/backups/topic-fair
 sudo ENV_FILE=.env.production bash backend/scripts/backup_postgres.sh
 ```
 
-Проверяйте восстановление на отдельной временной БД. Создайте пустую целевую БД и восстановите туда
-дамп, не направляя команду на текущую production БД:
+Проверяйте восстановление на отдельной временной БД. Сначала создайте пустую целевую БД `restore_check`
+в контейнере, затем восстановите туда дамп. Не направляйте импорт на текущую production БД.
+
+```bash
+docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml \
+  exec -T db sh -c 'createdb --username="$POSTGRES_USER" restore_check'
+```
 
 ```bash
 gzip -dc /var/backups/topic-fair/topic-fair-YYYYMMDDTHHMMSSZ.sql.gz \
   | docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml \
       exec -T db sh -c 'psql --username="$POSTGRES_USER" --dbname=restore_check'
-```
-
-Сначала создайте отдельную пустую БД `restore_check` в контейнере:
-
-```bash
-docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml \
-  exec -T db sh -c 'createdb --username="$POSTGRES_USER" restore_check'
 ```
 
 После импорта проверьте таблицы и число пользователей в `restore_check`. Для настоящего
