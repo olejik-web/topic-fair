@@ -92,6 +92,7 @@ jobs:
       working-directory: ./backend
       env:
         DATABASE_URL: "postgresql+psycopg://app:app@localhost:5432/e2e_db"
+        JWT_SECRET: ${{ secrets.E2E_JWT_SECRET }}
       run: alembic upgrade head
 
     - name: Start backend
