@@ -17,31 +17,31 @@ DEMO_STUDENTS = [
         "id": "44444444-4444-4444-4444-444444444444",
         "email": "ivanov@example.com",
         "full_name": "Иванов Иван Иванович",
-        "password": "ivanov123",
+        "password": "ivanov123",  # nosec B105 - синтетический демо-пароль
     },
     {
         "id": "55555555-5555-5555-5555-555555555555",
         "email": "petrova@example.com",
         "full_name": "Петрова Анна Сергеевна",
-        "password": "petrova123",
+        "password": "petrova123",  # nosec B105 - синтетический демо-пароль
     },
     {
         "id": "66666666-6666-6666-6666-666666666666",
         "email": "smirnov@example.com",
         "full_name": "Смирнов Алексей Павлович",
-        "password": "smirnov123",
+        "password": "smirnov123",  # nosec B105 - синтетический демо-пароль
     },
     {
         "id": "77777777-7777-7777-7777-777777777777",
         "email": "kuznetsova@example.com",
         "full_name": "Кузнецова Мария Дмитриевна",
-        "password": "kuznetsova123",
+        "password": "kuznetsova123",  # nosec B105 - синтетический демо-пароль
     },
     {
         "id": "88888888-8888-8888-8888-888888888888",
         "email": "sokolova@example.com",
         "full_name": "Соколова Елена Олеговна",
-        "password": "sokolova123",
+        "password": "sokolova123",  # nosec B105 - синтетический демо-пароль
     },
 ]
 
