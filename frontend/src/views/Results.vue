@@ -74,6 +74,14 @@
 
       <!-- Объяснений нет: своя формулировка для назначенной и неназначенной темы -->
       <p v-else class="no-exp card">{{ emptyExplanationsText }}</p>
+
+      <div class="rule1-note" role="note">
+        <p>
+          Отсутствие нарушающей пары не исключает выгодный обмен темами между двумя студентами.
+          Такой обмен возможен. Его ограничивают предпочтения преподавателей. Само распределение
+          обмену не мешает.
+        </p>
+      </div>
     </template>
 
     <!-- Страховка: неизвестное состояние или ready без данных -->
@@ -180,6 +188,14 @@ onMounted(() => {
   color: #6b7280;
   font-size: 14px;
   margin-top: 4px;
+}
+.rule1-note {
+  margin-top: 16px;
+  padding: 12px 14px;
+  background: #faf6ee;
+  border-left: 3px solid #c4a15a;
+  font-size: 14px;
+  border-radius: 4px;
 }
 .no-exp {
   color: #6b7280;
