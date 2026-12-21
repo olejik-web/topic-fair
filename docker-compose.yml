@@ -1,3 +1,7 @@
+# Фиксированное имя Compose-проекта предотвращает создание дополнительных
+# контейнеров и томов при запуске из другого worktree или каталога.
+name: topic-fair-user-test
+
 services:
   db:
     image: postgres:16

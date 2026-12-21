@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import service from '../ax/query'
+// импорт из ../ax/topics не нужен — используем service.post напрямую
 
 export const useAppStore = defineStore('app', () => {
   // ---- РОЛЬ ----
@@ -46,6 +47,7 @@ export const useAppStore = defineStore('app', () => {
     return {
       title: '',
       slots: 3,
+      // deadline: '2026-12-25',
       candidatePrefs: '',
     }
   }

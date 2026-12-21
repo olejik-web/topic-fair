@@ -102,6 +102,17 @@ Backend тоже стартует без БД: `GET /health` отвечает `2
 | Преподаватель | `teacher@example.com` | `teacher123` |
 | Администратор раунда | `admin@example.com` | `admin123` |
 
+Дополнительные демо-студенты для ввода предпочтений по ФИО:
+
+| Email | Пароль | ФИО |
+|---|---|---|
+| `ivanov@example.com` | `ivanov123` | Иванов Иван Иванович |
+| `petrova@example.com` | `petrova123` | Петрова Анна Сергеевна |
+| `smirnov@example.com` | `smirnov123` | Смирнов Алексей Павлович |
+| `kuznetsova@example.com` | `kuznetsova123` | Кузнецова Мария Дмитриевна |
+| `sokolova@example.com` | `sokolova123` | Соколова Елена Олеговна |
+| `eremicheva@example.com` | `eremicheva123` | Еремичева Диана Денисовна |
+
 ## Структура
 
 ```

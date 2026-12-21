@@ -121,6 +121,117 @@ def test_teacher_topics_are_owner_and_current_round_scoped(client, scenario):
     assert all(set(item) == {"id", "title", "slots"} for item in available.json())
 
 
+def test_topic_candidate_names_resolve_to_student_ids(client, scenario):
+    candidate_names = ["Тестовый Студент Альфа", "Тестовый Студент Бета"]
+    with SessionLocal() as db:
+        student_a = db.get(User, scenario["student_a"].id)
+        student_b = db.get(User, scenario["student_b"].id)
+        assert student_a is not None
+        assert student_b is not None
+        student_a.full_name = "Тестовый   Студент Альфа  "
+        student_b.full_name = candidate_names[1]
+        db.commit()
+
+    response = client.post(
+        "/api/topics",
+        json={
+            "title": "Candidates by name",
+            "slots": 2,
+            "candidate_names": ["  тЕСТОВЫЙ   Студент Альфа ", candidate_names[1]],
+        },
+        headers=_auth(scenario, "teacher_a"),
+    )
+
+    assert response.status_code == 201, response.text
+    body = response.json()
+    expected_ids = [str(scenario["student_a"].id), str(scenario["student_b"].id)]
+    assert body["candidate_prefs"] == expected_ids
+    assert body["candidate_names"] == candidate_names
+
+    with SessionLocal() as db:
+        topic = db.get(Topic, body["id"])
+        assert topic is not None
+        assert topic.candidate_prefs == expected_ids
+
+    own_topics = client.get("/api/topics", headers=_auth(scenario, "teacher_a"))
+    assert own_topics.status_code == 200
+    assert own_topics.json()[0]["candidate_names"] == candidate_names
+
+
+def test_topic_candidate_names_reject_unknown_ambiguous_and_duplicate_values(client, scenario):
+    duplicate_name = "Петров Иван Сергеевич"
+    inactive_name = "Неактивный Студент"
+    teacher_name = "Не Студент"
+    with SessionLocal() as db:
+        student_a = db.get(User, scenario["student_a"].id)
+        student_b = db.get(User, scenario["student_b"].id)
+        assert student_a is not None
+        assert student_b is not None
+        student_a.full_name = duplicate_name
+        student_b.full_name = duplicate_name
+        db.commit()
+        topics_before = db.scalar(select(func.count()).select_from(Topic))
+
+    payload = {"title": "Invalid candidate names", "slots": 1}
+    ambiguous = client.post(
+        "/api/topics",
+        json={**payload, "candidate_names": [duplicate_name]},
+        headers=_auth(scenario, "teacher_a"),
+    )
+    unknown = client.post(
+        "/api/topics",
+        json={**payload, "candidate_names": ["Несуществующий Студент"]},
+        headers=_auth(scenario, "teacher_a"),
+    )
+    duplicate = client.post(
+        "/api/topics",
+        json={**payload, "candidate_names": [duplicate_name, f" {duplicate_name.lower()} "]},
+        headers=_auth(scenario, "teacher_a"),
+    )
+    with SessionLocal() as db:
+        inactive_student = db.get(User, scenario["student_a"].id)
+        teacher = db.get(User, scenario["teacher_a"].id)
+        assert inactive_student is not None
+        assert teacher is not None
+        inactive_student.full_name = inactive_name
+        inactive_student.is_active = False
+        teacher.full_name = teacher_name
+        db.commit()
+
+    inactive = client.post(
+        "/api/topics",
+        json={**payload, "candidate_names": [inactive_name]},
+        headers=_auth(scenario, "teacher_a"),
+    )
+    non_student = client.post(
+        "/api/topics",
+        json={**payload, "candidate_names": [teacher_name]},
+        headers=_auth(scenario, "teacher_a"),
+    )
+    both_fields = client.post(
+        "/api/topics",
+        json={
+            **payload,
+            "candidate_names": ["Несуществующий Студент"],
+            "candidate_prefs": [str(scenario["student_a"].id)],
+        },
+        headers=_auth(scenario, "teacher_a"),
+    )
+
+    assert ambiguous.status_code == 422
+    assert ambiguous.json()["detail"]["code"] == "candidate_ambiguous"
+    assert unknown.status_code == 422
+    assert unknown.json()["detail"]["code"] == "candidate_not_found"
+    assert duplicate.status_code == 422
+    assert inactive.status_code == 422
+    assert inactive.json()["detail"]["code"] == "candidate_not_found"
+    assert non_student.status_code == 422
+    assert non_student.json()["detail"]["code"] == "candidate_not_found"
+    assert both_fields.status_code == 422
+    with SessionLocal() as db:
+        assert db.scalar(select(func.count()).select_from(Topic)) == topics_before
+
+
 @pytest.mark.parametrize("role_key", ["student_a", "teacher_a", "admin"])
 def test_round_metadata_is_available_to_roles_in_specification(client, scenario, role_key):
     response = client.get("/api/round", headers=_auth(scenario, role_key))
