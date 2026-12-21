@@ -10,7 +10,9 @@ function assertSafeEnvironment() {
     throw new Error('Для E2E задайте E2E_API_URL в .env.e2e.')
   }
   if (process.env.E2E_DATABASE_ISOLATED !== 'true') {
-    throw new Error('E2E остановлен: задайте E2E_DATABASE_ISOLATED=true только для отдельной одноразовой базы.')
+    throw new Error(
+      'E2E остановлен: задайте E2E_DATABASE_ISOLATED=true только для отдельной одноразовой базы.'
+    )
   }
   if (process.env.GITHUB_ACTIONS !== 'true') {
     const url = new URL(API)
