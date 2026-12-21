@@ -122,13 +122,13 @@ def test_teacher_topics_are_owner_and_current_round_scoped(client, scenario):
 
 
 def test_topic_candidate_names_resolve_to_student_ids(client, scenario):
-    candidate_names = ["Иванов Иван Иванович", "Петрова Анна Сергеевна"]
+    candidate_names = ["Тестовый Студент Альфа", "Тестовый Студент Бета"]
     with SessionLocal() as db:
         student_a = db.get(User, scenario["student_a"].id)
         student_b = db.get(User, scenario["student_b"].id)
         assert student_a is not None
         assert student_b is not None
-        student_a.full_name = "Иванов   Иван Иванович  "
+        student_a.full_name = "Тестовый   Студент Альфа  "
         student_b.full_name = candidate_names[1]
         db.commit()
 
@@ -137,7 +137,7 @@ def test_topic_candidate_names_resolve_to_student_ids(client, scenario):
         json={
             "title": "Candidates by name",
             "slots": 2,
-            "candidate_names": ["  иВАНОВ   Иван Иванович ", candidate_names[1]],
+            "candidate_names": ["  тЕСТОВЫЙ   Студент Альфа ", candidate_names[1]],
         },
         headers=_auth(scenario, "teacher_a"),
     )
