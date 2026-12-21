@@ -31,12 +31,77 @@ curl -kfsS https://localhost/health
 
 ### Деплой на сервер
 
-1. Направьте A-запись домена на IP машины.
-2. Впишите домен в `.env`: `DOMAIN=topicfair.example.ru` (без схемы).
-3. Выполните `python backend/scripts/init_env.py && docker compose up -d --build`.
+Production-запуск требует отдельный файл `.env.production` на сервере. Не запускайте production
+с `.env.example`: в нём только локальные значения. Создайте VM Linux в VK Cloud, направьте A-запись
+домена на публичный IP. В security group разрешите TCP 80/443; SSH ограничьте своим IP, PostgreSQL
+не открывайте. Установите Docker Engine и Compose plugin.
 
-Caddy сам получает и продлевает сертификат Let's Encrypt, сертификаты хранятся в томе
-`caddy_data`. Проверка: `curl -fsS https://topicfair.example.ru/health`.
+```bash
+cp .env.production.example .env.production
+chmod 600 .env.production
+```
+
+Отредактируйте `.env.production`: задайте реальный `DOMAIN`, собственный `COMPOSE_PROJECT_NAME`,
+`JWT_SECRET` и `POSTGRES_PASSWORD`. Для секретов используйте случайные строки не короче 32 символов
+из букв и цифр; задайте `DATABASE_URL` с тем же паролем. `CORS_ORIGINS` должен содержать ровно
+`https://ваш-домен`. Храните env-файл только на сервере. Запуск и проверка:
+
+```bash
+docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml config
+docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+curl -fsS https://ваш-домен/health
+docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml ps
+```
+
+Caddy получает и продлевает сертификат Let's Encrypt; убедитесь, что DNS уже указывает на VM и порты
+80/443 доступны. Swagger (`/docs`) и OpenAPI (`/openapi.json`) доступны по HTTPS вместе с приложением.
+
+Перед обновлением зафиксируйте текущую версию и сделайте backup. Получите конкретный тег/коммит,
+проверьте diff и примените:
+
+```bash
+git checkout <тег-или-коммит>
+docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml logs --tail=200 api proxy
+curl -fsS https://ваш-домен/health
+```
+
+Миграции Alembic выполняются при старте API. Следите за логами при первом запуске и обновлении.
+Демо-аккаунты создаются миграциями и остаются доступными в production. Перед публичным запуском
+смените им пароли или ограничьте доступ к сайту; известные пароли опубликованы в разделе ниже.
+
+#### Резервное копирование и восстановление
+
+Скрипт создаёт gzip-сжатый `pg_dump`, выставляет права каталога/файла и удаляет копии старше
+`BACKUP_RETENTION_DAYS`. Настройте ежедневный запуск через systemd timer или cron от пользователя
+с доступом к Docker. Каталог `BACKUP_DIR` должен быть на диске хоста вне контейнера; для отказа VM
+копируйте зашифрованные backup-файлы во внешнее хранилище.
+
+```bash
+sudo install -d -m 700 /var/backups/topic-fair
+sudo ENV_FILE=.env.production bash backend/scripts/backup_postgres.sh
+```
+
+Проверяйте восстановление на отдельной временной БД. Сначала создайте пустую целевую БД `restore_check`
+в контейнере, затем восстановите туда дамп. Не направляйте импорт на текущую production БД.
+
+```bash
+docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml \
+  exec -T db sh -c 'createdb --username="$POSTGRES_USER" restore_check'
+```
+
+```bash
+gzip -dc /var/backups/topic-fair/topic-fair-YYYYMMDDTHHMMSSZ.sql.gz \
+  | docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml \
+      exec -T db sh -c 'psql --username="$POSTGRES_USER" --dbname=restore_check'
+```
+
+После импорта проверьте таблицы и число пользователей в `restore_check`. Для настоящего
+восстановления остановите приложение и отдельно согласуйте целевую БД и точку восстановления,
+чтобы случайно не затереть актуальные данные.
+
+Проверяйте основной сценарий после деплоя: вход, просмотр тем, сохранение приоритетов и результат
+распределения. Просмотр логов: `docker compose ... logs -f api proxy`.
 
 ### Инициализация окружения
 
@@ -95,6 +160,8 @@ Backend тоже стартует без БД: `GET /health` отвечает `2
 а `/docs` открывается. Но вход `POST /api/auth/login` без БД работать не будет.
 
 ## Демонстрационные учётные записи
+
+Эти аккаунты предназначены для демонстрационной базы и также создаются при миграции production-БД.
 
 | Роль | Email | Пароль |
 |---|---|---|
