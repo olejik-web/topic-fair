@@ -72,3 +72,6 @@ CMakeUserPresets.json
 # --- Отчёты прогонов и рабочие заметки ---
 pytest-report.txt
 Объем работы.txt
+
+test-results/
+playwright-report/

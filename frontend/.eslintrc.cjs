@@ -13,7 +13,6 @@ module.exports = {
     ecmaVersion: 'latest',
   },
   rules: {
-    // Здесь можно переопределить правила:
     'vue/multi-word-component-names': 'off', // разрешает названия компонентов из одного слова (Login.vue)
   },
 }
