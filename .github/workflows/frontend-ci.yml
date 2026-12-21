@@ -91,7 +91,7 @@ jobs:
     - name: Run migrations on e2e DB
       working-directory: ./backend
       env:
-        DATABASE_URL: postgresql+psycopg://app:app@localhost:5432/e2e_db
+        DATABASE_URL: "postgresql+psycopg://app:app@localhost:5432/e2e_db"
       run: alembic upgrade head
 
     - name: Start backend
