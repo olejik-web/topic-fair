@@ -2,7 +2,7 @@ import { test, expect, request } from '@playwright/test'
 import fs from 'node:fs'
 import path from 'node:path'
 
-const API = process.env.E2E_API_URL || 'http://localhost:8000'
+const API = process.env.E2E_API_URL
 const STATE_FILE = path.resolve('test-results', 'e2e-state.json')
 
 test('после закрытия раунда студент видит результат с объяснением', async ({ page }) => {
@@ -17,8 +17,8 @@ test('после закрытия раунда студент видит рез�
   await ctx.dispose()
 
   await page.goto('/login')
-  await page.fill('input[type="email"]', process.env.E2E_STUDENT_EMAIL || 'student@example.com')
-  await page.fill('input[type="password"]', process.env.E2E_STUDENT_PASSWORD || 'student123')
+  await page.fill('input[type="email"]', process.env.E2E_STUDENT_EMAIL)
+  await page.fill('input[type="password"]', process.env.E2E_STUDENT_PASSWORD)
   await page.check('input[value="student"]')
   await page.click('button[type="submit"]')
   await expect(page).toHaveURL(/\/preferences/)
@@ -29,5 +29,8 @@ test('после закрытия раунда студент видит рез�
   })
   await expect(
     page.getByText(/Почему не достались|Объяснений нет|Подробные объяснения/)
+  ).toBeVisible()
+  await expect(
+    page.getByText(/Отсутствие нарушающей пары не исключает выгодный обмен темами/)
   ).toBeVisible()
 })
