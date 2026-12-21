@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from .models import UserRole
 
@@ -80,6 +80,7 @@ class TopicCreate(BaseModel):
     title: str = Field(min_length=1, max_length=500)
     slots: int = Field(gt=0)
     candidate_prefs: list | None = None
+    candidate_names: list[str] | None = None
 
     @field_validator("title")
     @classmethod
@@ -88,14 +89,34 @@ class TopicCreate(BaseModel):
             raise ValueError("title не может состоять только из пробелов")
         return v
 
+    @field_validator("candidate_names")
+    @classmethod
+    def candidate_names_are_normalized_and_unique(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+
+        names = [" ".join(name.split()) for name in value]
+        if any(not name for name in names):
+            raise ValueError("ФИО кандидата не может быть пустым")
+        if len({name.casefold() for name in names}) != len(names):
+            raise ValueError("ФИО кандидатов не должны повторяться")
+        return names
+
+    @model_validator(mode="after")
+    def candidate_input_is_unambiguous(self) -> "TopicCreate":
+        if self.candidate_names is not None and self.candidate_prefs is not None:
+            raise ValueError("Укажите candidate_names или candidate_prefs, но не оба поля")
+        return self
+
 
 class TopicOut(BaseModel):
-    """Тема для владельца (преподавателя) — включает candidate_prefs."""
+    """Тема для владельца с ID кандидатов и их отображаемыми именами."""
 
     id: uuid.UUID
     title: str
     slots: int
     candidate_prefs: list | None = None
+    candidate_names: list[str] = Field(default_factory=list)
     created_at: datetime
 
 

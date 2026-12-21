@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import service from '../ax/query'
+import { publishTopic, topicPublishErrorMessage, validateCandidateNames } from '../ax/topics'
 
 export const useAppStore = defineStore('app', () => {
   // ---- РОЛЬ ----
@@ -25,7 +26,7 @@ export const useAppStore = defineStore('app', () => {
   //     deadline: '2026-12-25',
   //     status: 'published',
   //     supervisor: 'Иванов И.И.',
-  //     candidatePrefs: '',
+  //     candidateNames: '',
   //   },
   //   {
   //     id: 2,
@@ -36,7 +37,7 @@ export const useAppStore = defineStore('app', () => {
   //     deadline: '2026-12-25',
   //     status: 'published',
   //     supervisor: 'Петрова А.С.',
-  //     candidatePrefs: '',
+  //     candidateNames: '',
   //   },
   // ])
   const publishedTopics = ref([])
@@ -67,7 +68,7 @@ export const useAppStore = defineStore('app', () => {
       // course: '4 курс · Прикладная информатика',
       slots: 3,
       // deadline: '2026-12-25',
-      candidatePrefs: '',
+      candidateNames: '',
     }
   }
   const draft = ref(emptyDraft())
@@ -78,6 +79,8 @@ export const useAppStore = defineStore('app', () => {
     if (!draft.value.title.trim()) e.title = 'Укажите название темы'
     // if (!draft.value.description.trim()) e.description = 'Добавьте краткое описание'
     if (!draft.value.slots || draft.value.slots < 1) e.slots = 'Минимум 1 место'
+    const candidateError = validateCandidateNames(draft.value.candidateNames)
+    if (candidateError) e.candidateNames = candidateError
     // if (!draft.value.deadline) e.deadline = 'Укажите дедлайн'
     // else if (new Date(draft.value.deadline) < new Date()) e.deadline = 'Дедлайн уже прошёл'
     return e
@@ -88,6 +91,7 @@ export const useAppStore = defineStore('app', () => {
   // Публикация
   //const publishDate = ref('2026-12-10T09:00:00')
   const justPublished = ref(null) // последняя опубликованная тема — для экрана подтверждения
+  const publishError = ref(null)
 
   // function publishDraft() {
   //   if (!isDraftValid.value) return false
@@ -104,16 +108,17 @@ export const useAppStore = defineStore('app', () => {
   //   return true
   // }
   async function publishDraft() {
+    publishError.value = null
     if (!isDraftValid.value) return false
     try {
-      const { data } = await service.post('/topics', draft.value) // Отправляем данные
-      publishedTopics.value.push(data) // Добавляем то, что вернул сервер
+      const data = await publishTopic(service, draft.value)
+      publishedTopics.value.push(data)
       // Сохраняем ответ сервера для экрана подтверждения
       justPublished.value = data
       draft.value = emptyDraft() // Очищаем форму
       return true
     } catch (err) {
-      console.error('Ошибка публикации', err)
+      publishError.value = topicPublishErrorMessage(err)
       return false
     }
   }
@@ -359,6 +364,7 @@ export const useAppStore = defineStore('app', () => {
     isDraftValid,
     //publishDate,
     justPublished,
+    publishError,
     publishDraft,
     topicsLoading,
     topicsError,

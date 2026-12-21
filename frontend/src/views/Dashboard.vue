@@ -16,8 +16,8 @@
         </p>
         <p class="muted">
           {{
-            store.justPublished.candidatePrefs
-              ? `Предпочтения: ${store.justPublished.candidatePrefs}`
+            store.justPublished.candidate_names?.length
+              ? `Предпочтения: ${store.justPublished.candidate_names.join(', ')}`
               : 'Предпочтения не указаны.'
           }}
         </p>
@@ -67,7 +67,9 @@
             <!-- <p class="muted">{{ t.description }}</p>
             <p class="meta">{{ t.course }} · {{ t.slots }} места · выбор до {{ t.deadline }}</p> -->
             <p class="meta">Квота: {{ t.slots }} мест</p>
-            <p v-if="t.candidatePrefs" class="meta">Предпочтения: {{ t.candidatePrefs }}</p>
+            <p v-if="t.candidate_names?.length" class="meta">
+              Предпочтения: {{ t.candidate_names.join(', ') }}
+            </p>
           </div>
         </div>
       </div>
@@ -116,13 +118,18 @@
         </label> -->
 
         <label>
-          Предпочтения по кандидатам (необязательно)
+          Фамилии и имена студентов-кандидатов (через запятую или с новой строки, необязательно)
           <textarea
-            v-model="store.draft.candidatePrefs"
+            v-model="store.draft.candidateNames"
             rows="2"
-            placeholder="Иванов А., Петрова В."
+            placeholder="Иванов Иван Иванович, Петрова Анна Сергеевна"
           ></textarea>
+          <span v-if="store.draftErrors.candidateNames" class="error">
+            {{ store.draftErrors.candidateNames }}
+          </span>
         </label>
+
+        <p v-if="store.publishError" class="error" role="alert">{{ store.publishError }}</p>
 
         <div class="actions">
           <button class="btn primary" :disabled="!store.isDraftValid" @click="submit">
