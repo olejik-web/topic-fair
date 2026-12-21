@@ -2,8 +2,28 @@ import { request } from '@playwright/test'
 import fs from 'node:fs'
 import path from 'node:path'
 
-const API = process.env.E2E_API_URL || 'http://localhost:8000'
+const API = process.env.E2E_API_URL
 const STATE_FILE = path.resolve('test-results', 'e2e-state.json')
+
+function assertSafeEnvironment() {
+  if (!API) {
+    throw new Error('Для E2E задайте E2E_API_URL в .env.e2e.')
+  }
+  if (process.env.E2E_DATABASE_ISOLATED !== 'true') {
+    throw new Error('E2E остановлен: задайте E2E_DATABASE_ISOLATED=true только для отдельной одноразовой базы.')
+  }
+  if (process.env.GITHUB_ACTIONS !== 'true') {
+    const url = new URL(API)
+    if (!['localhost', '127.0.0.1'].includes(url.hostname) || url.port !== '8001') {
+      throw new Error('Локальный E2E разрешён только для отдельного backend на localhost:8001.')
+    }
+  }
+  for (const role of ['ADMIN', 'TEACHER', 'STUDENT']) {
+    if (!process.env[`E2E_${role}_EMAIL`] || !process.env[`E2E_${role}_PASSWORD`]) {
+      throw new Error(`Задайте E2E_${role}_EMAIL и E2E_${role}_PASSWORD в .env.e2e.`)
+    }
+  }
+}
 
 async function loginAs(ctx, email, password) {
   if (!email || !password) {
@@ -33,6 +53,7 @@ async function createRound(ctx, adminToken, deadline) {
 }
 
 export default async function globalSetup() {
+  assertSafeEnvironment()
   const ctx = await request.newContext()
 
   const adminToken = await loginAs(ctx, process.env.E2E_ADMIN_EMAIL, process.env.E2E_ADMIN_PASSWORD)
@@ -45,19 +66,10 @@ export default async function globalSetup() {
 
   let round
   if (activeRes.ok()) {
-    round = await activeRes.json()
-    const patchRes = await ctx.patch(`${API}/api/admin/rounds/${round.id}`, {
-      headers: { Authorization: `Bearer ${adminToken}` },
-      data: { deadline: futureDeadline },
-    })
-    if (patchRes.ok()) {
-      round = await patchRes.json()
-    } else if (patchRes.status() === 409) {
-      // Раунд от прошлого прогона уже распределён и не переоткрывается — создаём новый
-      round = await createRound(ctx, adminToken, futureDeadline)
-    } else {
-      throw new Error(`update round failed: ${patchRes.status()} ${await patchRes.text()}`)
-    }
+    throw new Error(
+      'E2E остановлен: в отдельной тестовой базе уже есть активный раунд. ' +
+        'Дедлайн не менялся. Сбросьте только E2E-базу и повторите запуск.'
+    )
   } else if (activeRes.status() === 404) {
     round = await createRound(ctx, adminToken, futureDeadline)
   } else {
