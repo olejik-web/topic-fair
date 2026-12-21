@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import service from '../ax/query'
-// импорт из ../ax/topics не нужен — используем service.post напрямую
+import { publishTopic, topicPublishErrorMessage, validateCandidateNames } from '../ax/topics'
 
 export const useAppStore = defineStore('app', () => {
   // ---- РОЛЬ ----
@@ -17,7 +17,7 @@ export const useAppStore = defineStore('app', () => {
     if (!t) return t
     return {
       ...t,
-      candidatePrefs: t.candidate_prefs ?? t.candidatePrefs ?? null,
+      candidateNames: t.candidate_names ?? t.candidateNames ?? [],
     }
   }
 
@@ -48,7 +48,7 @@ export const useAppStore = defineStore('app', () => {
       title: '',
       slots: 3,
       // deadline: '2026-12-25',
-      candidatePrefs: '',
+      candidateNames: '',
     }
   }
   const draft = ref(emptyDraft())
@@ -58,31 +58,12 @@ export const useAppStore = defineStore('app', () => {
     const e = {}
     if (!draft.value.title.trim()) e.title = 'Укажите название темы'
     if (!draft.value.slots || draft.value.slots < 1) e.slots = 'Минимум 1 место'
+    const candidateError = validateCandidateNames(draft.value.candidateNames)
+    if (candidateError) e.candidateNames = candidateError
     return e
   })
 
   const isDraftValid = computed(() => Object.keys(draftErrors.value).length === 0)
-
-  // Парсер списка UUID: пустой ввод → null; валидный список → string[]; дубли/мусор → ошибка
-  function parseCandidatePrefs(raw) {
-    const text = (raw || '').trim()
-    if (!text) return { value: null, error: null }
-
-    const parts = text
-      .split(/[\s,;]+/)
-      .map((s) => s.trim())
-      .filter(Boolean)
-    const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-    const bad = parts.find((p) => !uuidRe.test(p))
-    if (bad) {
-      return { value: null, error: `Некорректный UUID: ${bad}` }
-    }
-    const uniq = new Set(parts.map((p) => p.toLowerCase()))
-    if (uniq.size !== parts.length) {
-      return { value: null, error: 'В списке есть повторяющиеся UUID' }
-    }
-    return { value: parts, error: null }
-  }
 
   const justPublished = ref(null) // последняя опубликованная тема — для экрана подтверждения
   const publishError = ref(null)
@@ -92,34 +73,15 @@ export const useAppStore = defineStore('app', () => {
     publishError.value = null
     if (!isDraftValid.value) return false
 
-    const parsed = parseCandidatePrefs(draft.value.candidatePrefs)
-    if (parsed.error) {
-      publishError.value = parsed.error
-      return false
-    }
-
-    const payload = {
-      title: draft.value.title.trim(),
-      slots: Number(draft.value.slots),
-      candidate_prefs: parsed.value,
-    }
-
     try {
-      const { data } = await service.post('/topics', payload)
-      publishedTopics.value.push(data)
-      justPublished.value = data
+      const data = await publishTopic(service, draft.value)
+      const normalized = normalizeTopic(data)
+      publishedTopics.value.push(normalized)
+      justPublished.value = normalized
       draft.value = emptyDraft()
       return true
     } catch (err) {
-      const status = err?.response?.status
-      if (status === 422) {
-        publishError.value = 'Проверьте введённые данные: название, квоту и список UUID.'
-      } else if (status === 409) {
-        publishError.value = 'Приём тем закрыт: дедлайн прошёл или раунд закрыт.'
-      } else {
-        publishError.value = 'Не удалось опубликовать тему. Попробуйте ещё раз.'
-      }
-      console.error('Ошибка публикации', err)
+      publishError.value = topicPublishErrorMessage(err)
       return false
     }
   }
