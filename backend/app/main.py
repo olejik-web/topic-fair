@@ -55,6 +55,7 @@ app.add_middleware(
 app.include_router(auth.router, prefix="/api")
 app.include_router(topics.router)
 app.include_router(round_router.router)
+app.include_router(round_router.admin_router)
 app.include_router(preferences.router)
 app.include_router(results.router)
 

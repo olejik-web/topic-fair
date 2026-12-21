@@ -21,6 +21,7 @@ POLICY_MATRIX = {
     BusinessAction.GET_MYPREFERENCES: {UserRole.student},
     BusinessAction.POST_MYPREFERENCES: {UserRole.student},
     BusinessAction.GET_MY_RESULT: {UserRole.student},
+    BusinessAction.CREATE_ROUND: {UserRole.admin},
 }
 
 # Роли, которые НЕ должны иметь доступа к действию
@@ -94,10 +95,10 @@ class TestAdminNoInheritance:
         allowed = _POLICY[action]
         assert UserRole.admin not in allowed, f"Admin не должен иметь доступа к {action.value}"
 
-    def test_admin_only_has_get_round_access(self):
-        """По матрице RBAC-01 admin доступен только GET /api/round."""
+    def test_admin_has_only_round_read_and_management_access(self):
+        """Администратор читает текущий раунд и управляет раундами."""
         admin_actions = {action for action, roles in _POLICY.items() if UserRole.admin in roles}
-        assert admin_actions == {BusinessAction.GET_ROUND}
+        assert admin_actions == {BusinessAction.GET_ROUND, BusinessAction.CREATE_ROUND}
 
 
 # --- require_permission: проверка логики без FastAPI ---
@@ -166,6 +167,7 @@ class TestEnumIntegrity:
             "get_my_preferences",
             "post_my_preferences",
             "get_my_result",
+            "create_round",
         }
         assert actions == expected, f"Ожидаемые действия: {expected}, получено: {actions}"
 

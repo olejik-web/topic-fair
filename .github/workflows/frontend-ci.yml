@@ -31,21 +31,122 @@ jobs:
 
     - name: Install dependencies
       working-directory: ./frontend
-      #run: npm ci --include=dev
       run: npm ci
       # Используем ci для чистой установки зависимостей
       # run: |
       #   export NODE_ENV=development
       #   npm ci --include=dev 
 
+    - name: Run tests
+      working-directory: ./frontend
+      run: npm test
+
     - name: Run Linter
       working-directory: ./frontend
       run: npm run lint
 
-    - name: Run Tests
+    - name: Run Unit Tests
       working-directory: ./frontend
       run: npm run test
 
     - name: Build project
       working-directory: ./frontend
       run: npm run build
+  e2e:
+    runs-on: ubuntu-latest
+    needs: build-and-lint
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: e2e_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app -d e2e_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        # нужная версия
+        node-version: '22'
+        cache: 'npm'
+        cache-dependency-path: frontend/package-lock.json
+
+    - name: Setup Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+
+    - name: Install backend dependencies
+      working-directory: ./backend
+      run: pip install -r requirements.txt
+
+    - name: Run migrations on e2e DB
+      working-directory: ./backend
+      env:
+        DATABASE_URL: "postgresql+psycopg://app:app@localhost:5432/e2e_db"
+        JWT_SECRET: ${{ secrets.E2E_JWT_SECRET }}
+      run: alembic upgrade head
+
+    - name: Start backend
+      working-directory: ./backend
+      env:
+        DATABASE_URL: postgresql+psycopg://app:app@localhost:5432/e2e_db
+        JWT_SECRET: ${{ secrets.E2E_JWT_SECRET }}
+        CORS_ORIGINS: http://localhost:5173
+      run: |
+        uvicorn app.main:app --host 0.0.0.0 --port 8000 &
+        for i in $(seq 1 30); do
+          curl -fsS http://localhost:8000/health && break
+          sleep 2
+        done
+
+    - name: Install frontend dependencies
+      working-directory: ./frontend
+      run: npm ci
+
+    - name: Install Playwright browsers
+      working-directory: ./frontend
+      run: npx playwright install --with-deps chromium
+
+    - name: Start Vite dev server
+      working-directory: ./frontend
+      run: |
+        npm run dev -- --port 5173 &
+        for i in $(seq 1 30); do
+          curl -fsS http://localhost:5173/login && break
+          sleep 2
+        done
+
+    - name: Run E2E tests
+      working-directory: ./frontend
+      env:
+        E2E_BASE_URL: http://localhost:5173
+        E2E_API_URL: http://localhost:8000
+        E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+        E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+        E2E_TEACHER_EMAIL: ${{ secrets.E2E_TEACHER_EMAIL }}
+        E2E_TEACHER_PASSWORD: ${{ secrets.E2E_TEACHER_PASSWORD }}
+        E2E_STUDENT_EMAIL: ${{ secrets.E2E_STUDENT_EMAIL }}
+        E2E_STUDENT_PASSWORD: ${{ secrets.E2E_STUDENT_PASSWORD }}
+      run: npm run test:e2e
+
+    - name: Upload Playwright report
+      if: failure()
+      uses: actions/upload-artifact@v4
+      with:
+        name: playwright-report
+        path: |
+          frontend/playwright-report
+          frontend/test-results

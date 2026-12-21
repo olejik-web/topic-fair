@@ -1,3 +1,7 @@
+# Фиксированное имя Compose-проекта предотвращает создание дополнительных
+# контейнеров и томов при запуске из другого worktree или каталога.
+name: topic-fair-user-test
+
 services:
   db:
     image: postgres:16
@@ -23,6 +27,8 @@ services:
       # Фронтенд и API на одном origin за прокси, поэтому источник — домен стенда.
       CORS_ORIGINS: "https://${DOMAIN:-localhost}"
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    ports:
+      - "127.0.0.1:8000:8000"
     depends_on:
       db:
         condition: service_healthy

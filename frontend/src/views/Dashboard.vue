@@ -16,8 +16,8 @@
         </p>
         <p class="muted">
           {{
-            store.justPublished.candidatePrefs
-              ? `Предпочтения: ${store.justPublished.candidatePrefs}`
+            store.justPublished.candidateNames?.length
+              ? `Предпочтения: ${store.justPublished.candidateNames.join(', ')}`
               : 'Предпочтения не указаны.'
           }}
         </p>
@@ -50,7 +50,9 @@
               <span class="badge">Опубликована</span>
             </div>
             <p class="meta">Квота: {{ t.slots }} мест</p>
-            <p v-if="t.candidatePrefs" class="meta">Предпочтения: {{ t.candidatePrefs }}</p>
+            <p v-if="t.candidateNames?.length" class="meta">
+              Предпочтения: {{ t.candidateNames.join(', ') }}
+            </p>
           </div>
         </div>
       </div>
@@ -77,19 +79,22 @@
         <label>
           Предпочтения по кандидатам (необязательно)
           <textarea
-            v-model="store.draft.candidatePrefs"
+            v-model="store.draft.candidateNames"
             rows="2"
             placeholder="Иванов А., Петрова В."
           ></textarea>
+          <span v-if="store.draftErrors.candidateNames" class="error">
+            {{ store.draftErrors.candidateNames }}
+          </span>
         </label>
 
-        <p v-if="store.publishError" class="error">{{ store.publishError }}</p>
+        <p v-if="store.publishError" class="error" role="alert">{{ store.publishError }}</p>
 
         <div class="actions">
           <button class="btn primary" :disabled="!store.isDraftValid" @click="submit">
             Опубликовать тему
           </button>
-          <button class="btn" @click="showForm = false">Отмена</button>
+          <button class="btn" @click="closeForm">Отмена</button>
         </div>
       </div>
     </div>
@@ -122,10 +127,14 @@ function openForm() {
   showForm.value = true
   store.publishError = null
 }
+function closeForm() {
+  showForm.value = false
+  store.publishError = null
+  store.draft = { title: '', slots: 3, candidateNames: '' }
+}
 
 // Отправка формы
 async function submit() {
-  // publishDraft теперь асинхронный, поэтому используем await
   const success = await store.publishDraft()
   if (success) {
     showForm.value = false

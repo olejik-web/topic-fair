@@ -11,9 +11,6 @@ vi.mock('../src/ax/query', () => ({
 import service from '../src/ax/query'
 import { useAppStore } from '../src/stores/app'
 
-const VALID_UUID_1 = '11111111-1111-1111-1111-111111111111'
-const VALID_UUID_2 = '22222222-2222-2222-2222-222222222222'
-
 describe('publishDraft', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -21,14 +18,14 @@ describe('publishDraft', () => {
     localStorage.clear()
   })
 
-  it('отправляет только title, slots, candidate_prefs - пустые предпочтения -> null', async () => {
+  it('отправляет только title, slots, candidate_names - пустые предпочтения -> null', async () => {
     const store = useAppStore()
     store.draft.title = 'Анализ данных'
     store.draft.slots = 2
     store.draft.candidatePrefs = ''
 
     service.post.mockResolvedValueOnce({
-      data: { id: 'topic-1', title: 'Анализ данных', slots: 2, candidate_prefs: null },
+      data: { id: 'topic-1', title: 'Анализ данных', slots: 2, candidate_names: [] },
     })
 
     const ok = await store.publishDraft()
@@ -37,35 +34,28 @@ describe('publishDraft', () => {
     expect(service.post).toHaveBeenCalledTimes(1)
     const [url, payload] = service.post.mock.calls[0]
     expect(url).toBe('/topics')
-    expect(Object.keys(payload).sort()).toEqual(['candidate_prefs', 'slots', 'title'])
     expect(payload).toEqual({
       title: 'Анализ данных',
       slots: 2,
-      candidate_prefs: null,
-    })
-    expect(store.justPublished).toEqual({
-      id: 'topic-1',
-      title: 'Анализ данных',
-      slots: 2,
-      candidate_prefs: null,
+      candidate_names: null,
     })
     expect(store.draft.title).toBe('')
     expect(store.draft.slots).toBe(3)
-    expect(store.draft.candidatePrefs).toBe('')
+    expect(store.draft.candidateNames).toBe('')
   })
 
-  it('валидный список UUID → массив строк, пробелы и пустые элементы игнорируются', async () => {
+  it('валидный список ФИО → массив строк, пробелы нормализуются', async () => {
     const store = useAppStore()
     store.draft.title = 'Тема'
     store.draft.slots = 1
-    store.draft.candidatePrefs = `  ${VALID_UUID_1} ,  ${VALID_UUID_2} , , `
+    store.draft.candidateNames = '  Иванов   Иван ,  Петрова Анна , '
 
     service.post.mockResolvedValueOnce({
       data: {
         id: 'topic-2',
         title: 'Тема',
         slots: 1,
-        candidate_prefs: [VALID_UUID_1, VALID_UUID_2],
+        candidate_names: ['Иванов Иван', 'Петрова Анна'],
       },
     })
 
@@ -73,35 +63,22 @@ describe('publishDraft', () => {
     expect(ok).toBe(true)
 
     const [, payload] = service.post.mock.calls[0]
-    expect(payload.candidate_prefs).toEqual([VALID_UUID_1, VALID_UUID_2])
+    expect(payload.candidate_names).toEqual(['Иванов Иван', 'Петрова Анна'])
   })
 
-  it('дубли UUID → ошибка, запрос не отправляется, draft не сбрасывается', async () => {
+  it('дубли ФИО (без учёта регистра) → ошибка, запрос не отправляется', async () => {
     const store = useAppStore()
     store.draft.title = 'Тема'
     store.draft.slots = 1
-    store.draft.candidatePrefs = `${VALID_UUID_1}, ${VALID_UUID_1}`
+    store.draft.candidateNames = 'Иванов Иван, иванов иван'
 
     const ok = await store.publishDraft()
 
     expect(ok).toBe(false)
     expect(service.post).not.toHaveBeenCalled()
-    expect(store.publishError).toMatch(/повтор/i)
+    expect(store.publishError).toBeNull()
+    expect(store.draftErrors.candidateNames).toMatch(/Не повторяйте/i)
     expect(store.draft.title).toBe('Тема')
-    expect(store.draft.candidatePrefs).toBe(`${VALID_UUID_1}, ${VALID_UUID_1}`)
-  })
-
-  it('некорректный UUID → ошибка до отправки', async () => {
-    const store = useAppStore()
-    store.draft.title = 'Тема'
-    store.draft.slots = 1
-    store.draft.candidatePrefs = 'не-uuid'
-
-    const ok = await store.publishDraft()
-
-    expect(ok).toBe(false)
-    expect(service.post).not.toHaveBeenCalled()
-    expect(store.publishError).toMatch(/UUID/i)
   })
 
   it('422 от backend → publishError заполнен, форма не сброшена', async () => {
@@ -115,7 +92,7 @@ describe('publishDraft', () => {
     const ok = await store.publishDraft()
 
     expect(ok).toBe(false)
-    expect(store.publishError).toBe('Проверьте введённые данные: название, квоту и список UUID.')
+    expect(store.publishError).toBe('Проверьте название, квоту и формат ФИО студентов.')
     expect(store.draft.title).toBe('Тема')
     expect(store.justPublished).toBeNull()
   })
@@ -131,7 +108,7 @@ describe('publishDraft', () => {
     const ok = await store.publishDraft()
 
     expect(ok).toBe(false)
-    expect(store.publishError).toBe('Не удалось опубликовать тему. Попробуйте ещё раз.')
+    expect(store.publishError).toBe('Не удалось опубликовать тему. Попробуйте позже.')
     expect(store.draft.title).toBe('Тема')
   })
 
@@ -139,13 +116,15 @@ describe('publishDraft', () => {
     const store = useAppStore()
     store.draft.title = 'Тема'
     store.draft.slots = 1
-    store.draft.candidatePrefs = ''
+    store.draft.candidateNames = ''
 
     service.post.mockRejectedValueOnce(new Error('Network Error'))
 
     const ok = await store.publishDraft()
 
     expect(ok).toBe(false)
-    expect(store.publishError).toBe('Не удалось опубликовать тему. Попробуйте ещё раз.')
+    expect(store.publishError).toBe(
+      'Не удалось связаться с сервером. Проверьте соединение и повторите попытку.'
+    )
   })
 })

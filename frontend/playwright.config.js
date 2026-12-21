@@ -6,6 +6,8 @@ const API_URL = process.env.E2E_API_URL || 'http://localhost:8000'
 
 export default defineConfig({
   testDir: './e2e',
+  workers: 1,
+  fullyParallel: false,
   timeout: 60_000,
   expect: { timeout: 15_000 },
   retries: 0,
@@ -18,6 +20,4 @@ export default defineConfig({
   },
   reporter: [['list'], ['html', { outputFolder: 'playwright-report', open: 'never' }]],
   metadata: { apiUrl: API_URL },
-  workers: 1,
-  fullyParallel: false,
 })

@@ -29,7 +29,7 @@ describe('Dashboard.vue — ошибка публикации', () => {
     store.setRole('teacher')
     store.draft.title = 'Тема'
     store.draft.slots = 1
-    store.draft.candidatePrefs = ''
+    store.draft.candidateNames = ''
     service.post.mockRejectedValueOnce({ response: { status: 422 } })
 
     const wrapper = mount(Dashboard, {
@@ -52,6 +52,6 @@ describe('Dashboard.vue — ошибка публикации', () => {
     await new Promise((r) => setTimeout(r, 0))
 
     expect(wrapper.find('.modal').exists()).toBe(true)
-    expect(wrapper.text()).toContain('Проверьте введённые данные')
+    expect(wrapper.text()).toContain('Проверьте название, квоту и формат ФИО студентов.')
   })
 })
